@@ -1,7 +1,7 @@
 """Nintendo's handhelds."""
 import math
 
-from craft import TABLE, UPRIGHT, BTN, C, DIAG, DOTS, DPAD, H, P, R, SCREEN, T, V, Model, parts
+from craft import TABLE, UPRIGHT, BTN, C, DIAG, DOTS, DPAD, H, P, PICTURE, R, SCREEN, T, V, Model, parts, video
 from systems import card
 
 DMG_PAL = ('#0F380F', '#306230', '#8BAC0F', '#9BBC0F')
@@ -10,10 +10,11 @@ ALL = ('front', 'back', 'left', 'right', 'top', 'bottom')
 
 
 def flip_pop(c, part, t0, dur, offset, spin):
-    """Out to offset and back, turning by spin (whole turns) on the way. The turn is held once it's done, so the part
-    never unwinds in one frame, as pop()'s own spin does at its end."""
+    """Out to offset and back, turning by spin (whole turns) while it's up there, clear of what it came out of (pop()
+    has it nearly all the way up by 30% of dur, and starts down after 57%). The turn is held once it's done, so the
+    part never unwinds in one frame, as pop()'s own spin does at its end."""
     c.pop(part, t0, dur, offset)
-    c.turn(part, t0, dur, spin)
+    c.turn(part, t0 + 0.3 * dur, 0.35 * dur, spin)
 
 
 def face_cap(parent, name, cx, cy, z, size, colour, depth=0.6):
@@ -122,6 +123,10 @@ def game_boy(mid):
     c.presses(body.b, (2.2, 2.8), depth=0.6, axis=(0, 0, -1))
     c.curve(body.dpad, 'rotation', 1.8, 1.5, lambda u: (0, 0, 12 * math.sin(2 * math.pi * 2 * u)))
     c.path(hero, 1.75, 1.6, [(3, 0, 0), (6, 0, 0), (3, 0, 0)])
+    # a coin pops out over the hero's head at each press of A, wherever its run has taken it
+    coin = parts.item(body, 'coin', 'coin', {'#': '#F0B020'}, -3.5, 34.5, 0)
+    for t in (1.9, 2.5, 3.1):
+        c.pop_out(coin, t + 0.1, 0.6, (c.value(hero, 'position', t + 0.25)[0], 7, 8))
     c.press(body.start, 1.7, depth=0.4, axis=(0, 0, -1))
     c.press(body.select, 3.4, depth=0.4, axis=(0, 0, -1))
     c.wiggle(body, 3.3, 0.6, amp=(0, 0, 6), cycles=2)
@@ -140,9 +145,12 @@ def game_boy_color(mid):
     c.show(body.lamp, [(0.2, 4.45)], body.lamp.out)
     c.hop(body, 0.3, dur=0.75, height=5, squash=0.15, spin=(0, 360, 0))
     c.path(hero, 1.15, 1.5, [(3, 0, 0), (6, 0, 0), (8, 0, 0), (4, 0, 0)])
+    heart = parts.item(body, 'heart', 'heart', {'#': '#E8407A'}, -3.5, 32.5, 0)
     for t in (1.35, 1.95):
         c.press(body.a, t, depth=0.5, axis=(0, 0, -1))
         c.hop(hero, t + 0.03, dur=0.45, height=5, squash=0.0)
+        # a heart pops out over the hero's head as it jumps (where its run has taken it: the path comes first)
+        c.pop_out(heart, t + 0.1, 0.55, (c.value(hero, 'position', t + 0.25)[0], 8, 7.8))
     c.press(body.b, 2.3, depth=0.5, axis=(0, 0, -1))
     c.curve(body.dpad, 'rotation', 1.15, 1.4, rocking(12))
     c.show(body.ir, [(2.7, 2.8), (2.9, 3.0), (3.1, 3.2)], body.ir.out)
@@ -189,6 +197,10 @@ def game_boy_advance(mid):
     c.hop(hero, 2.05, dur=0.45, height=4, squash=0.0)
     c.hop(hero, 2.75, dur=0.45, height=4, squash=0.0)
     c.presses(a_btn, (2.02, 2.72), depth=0.5, axis=(0, 0, -1))
+    # a star pops out over the hero's head at each press of A
+    star = parts.item(body, 'star', 'star', {'#': '#F8E040'}, -3.5, 15.5, 0)
+    for t in (2.02, 2.72):
+        c.pop_out(star, t + 0.1, 0.6, (c.value(hero, 'position', t + 0.25)[0], 7, 7.3))
     c.press(b_btn, 2.4, depth=0.5, axis=(0, 0, -1))
     c.curve(dpad, 'rotation', 1.7, 1.5, rocking(12, 3))
     c.press(shoulder_l, 3.5, depth=0.7)
@@ -198,7 +210,8 @@ def game_boy_advance(mid):
 
 
 # -- the Nintendo DS Lite and the Nintendo 3DS --------------------------------------------------------------------
-HINGE_Y, HINGE_Z = 4.7, -11.5
+# the hinge's axis is half the lid's thickness above the lower half's top (3.4), so the lid shuts flat onto it
+HINGE_Y, HINGE_Z = 5.1, -11.5
 
 
 def clamshell(m, kind):
@@ -410,6 +423,18 @@ def game_and_watch(mid):
     return m
 
 
+def mini_lcd(x, y, w, h, t=0.0, length=0.0):
+    """The Pokemon mini's made-up game on its two-tone LCD: a ledge and a ball over the ground; while it plays, the
+    ledge goes by and the ball bounces."""
+    lift = round(2 * abs(math.sin(math.pi * max(1, round(length / 0.8)) * t / length))) if length else 0
+    s = video.loop_shift(t, length, w, 3.0)
+    ledge = [P(x + (7 + k - s) % w, y + 5, LCD_INK) for k in range(5)]
+    return [R(x, y, w, h, '#B8C4A8'), H(x, y + 7, w, LCD_INK)] + ledge + [C(x + 12.5, y + 2.5 - lift, 1.2, LCD_INK)]
+
+
+mini_lcd.moves = True
+
+
 @card('pokemini')
 def pokemon_mini(mid):
     m = Model(mid, 'Pokemon mini', UPRIGHT, note='the Pokemon mini in Wooper Blue standing up, a made-up game on its '
@@ -418,8 +443,8 @@ def pokemon_mini(mid):
     front, back, knob, bezel, lcd = '#7EC4EC', '#3A82C4', '#2A62AE', '#1C2026', '#B8C4A8'
     body = m.part('body', (0, 0, 0))
     face = [R(9, 2, 22, 16, bezel), P(9, 2, 'base'), P(30, 2, 'base'), P(9, 17, 'base'), P(30, 17, 'base'),
-            R(12, 4, 16, 9, lcd), H(12, 11, 16, LCD_INK), H(19, 9, 5, LCD_INK), C(24.5, 6.5, 1.2, LCD_INK),
-            T('c', 13, 'MINI', '#F2D020'), BTN(19, 20, '#A8ACB4', 2), P(19, 23, '#2A4A70')]
+            PICTURE(12, 4, 16, 9, mini_lcd), T('c', 13, 'MINI', '#F2D020'), BTN(19, 20, '#A8ACB4', 2),
+            P(19, 23, '#2A4A70')]
     body.box((-20, 4, 0), (20, 30, 4), front, name='face', front=face)
     body.box((-18, 30, 0.2), (18, 31, 3.8), front, name='brow')
     body.box((-17, 1.5, 0), (17, 4, 4), front, name='chin')

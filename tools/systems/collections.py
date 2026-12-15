@@ -82,6 +82,11 @@ def recently_played(mid):
     c.curve(hammer, 'rotation', 0.3, 2.0, lambda u: (0, 0, 32 * math.sin(2 * math.pi * 14 * u) * min(1, 6 * (1 - u))))
     for k, bell in enumerate(bells):
         c.shake(bell, 0.32 + 0.03 * k, 2.0, amp=(0.5, 0.3, 0), cycles=12)
+    # notes fly off the bells while they ring, one side then the other
+    for side, times in ((1, (0.4, 1.4)), (-1, (0.9, 1.9))):
+        note = parts.item(clock, f'note{side}', 'note', {'#': '#FFFFFF'}, side * 4, 22, 0)
+        for t in times:
+            c.pop_out(note, t, 0.8, (side * 14, 12, 0), spin=(0, 0, 0))
     for k in range(5):
         c.hop(clock, 0.35 + 0.38 * k, dur=0.36, height=1.4, squash=0.08)
     c.wiggle(clock, 0.3, 2.0, amp=(0, 0, 7), cycles=5)
@@ -104,8 +109,8 @@ def all_games(mid):
     pile.box(*big, '#3A5AC8', name='cart_box',
              top=[R(1, 1, 30, 20, '#1A1A2E'), GAME(2, 2, 28, 16, 'platform', ('#141428', '#5C94FC', '#FFFFFF',
                                                                              '#C84C0C', '#3CB043', '#FFE070')),
-                  T(3, 3, 'SKY RUN', '#FFFFFF')],
-             front=[R(0, 0, 32, 6, '#E8E4D8'), R(1, 1, 6, 4, '#D83A3A'), T(9, 1, 'SKY RUN', '#1A1A2E')],
+                  T(3, 3, 'SKYRUN', '#FFFFFF')],
+             front=[R(0, 0, 32, 6, '#E8E4D8'), R(1, 1, 6, 4, '#D83A3A'), T(8, 1, 'SKYRUN', '#1A1A2E')],
              right=[R(0, 0, 22, 6, '#3A5AC8'), H(1, 2, 20, '#E8E4D8')])
     dvd = pile.part('dvd', (0, 6, 0), rot=(0, 14, 0))
     dvd.box((-10, 6, -14), (10, 8.5, 14), '#1E3A8A', name='dvd_case',
@@ -124,7 +129,7 @@ def all_games(mid):
             top=[R(1, 1, 10, 13, '#D83A3A'), GAME(2, 2, 8, 7, 'road', ('#1A1A1A', '#FF8A30', '#7A3A8A', '#3A8A3A',
                                                                        '#2A2A2A', '#FFFFFF')),
                  T(2, 10, 'GO!', '#FFFFFF')],
-            front=[R(0, 0, 12, 4, '#D83A3A'), T(2, 0, 'TURBO', '#FFFFFF', tiny=True)],
+            front=[R(0, 0, 12, 4, '#D83A3A'), T('c', 0, 'RACE', '#FFFFFF', tiny=True)],
             right=[R(0, 0, 15, 4, '#D83A3A')])
     # leaning on its left bottom edge against the cartridge box's top corner
     lean = pile.part('lean', (18.5, 0, 0))
@@ -143,6 +148,8 @@ def all_games(mid):
 
     c = m.clip('focused', 4.6)
     c.hop(top, 0.15, dur=1.25, height=15, squash=0.25, spin=(360, 0, 0))
+    # drifting a little away from the leaning box while in the air, so its corners clear it as it turns end over end
+    c.curve(top, 'position', 0.375, 0.625, lambda u: (-1.2 * math.sin(math.pi * u), 0, 0))
     c.squash(jewel, 1.38, 0.18, 0.35)
     c.squash(pile, 1.4, 0.06, 0.4)
     c.swing(lean, 1.95, 1.3, (0, 0, -20), hold=0.25, ease_out='out', ease_back='bounce')

@@ -324,14 +324,61 @@ def LABEL(x, y, w, h, bg='#F0E8D0', art=('#3050C0', '#F0C030', '#3A9A40'), title
 
 
 def SCREEN(x, y, w, h, scene='off', **kw):
-    """A screen's picture (see SCENES)."""
+    """A screen's picture (see SCENES). It plays while the card is focused (craft.video) if its scene moves."""
     def paint(cv):
         X, Y = cv.X(x, w), cv.Y(y, h)
         SCENES[scene](cv, X, Y, w, h, **kw)
+        from . import video
+        video.register(cv, X, Y, w, h, scene_painter(SCENES[scene], w, h, kw, scene in MOVING))
     return paint
 
 
+def PICTURE(x, y, w, h, picture, corners=None):
+    """A display's picture, picture(x, y, w, h) giving its paint ops: a screen that plays while the card is focused
+    (craft.video) if pictures come and go over it or the picture moves. corners: a colour for the glass's corner
+    pixels, which round a tube's picture off."""
+    def paint(cv):
+        X, Y = cv.X(x, w), cv.Y(y, h)
+        for op in picture(X, Y, w, h):
+            op(cv)
+        from . import video
+        video.register(cv, X, Y, w, h, picture_painter(picture, w, h), corners)
+        if corners:
+            for cx, cy in ((X, Y), (X + w - 1, Y), (X, Y + h - 1), (X + w - 1, Y + h - 1)):
+                cv.put(cx, cy, cv.col(corners))
+    return paint
+
+
+def scene_painter(scene, w, h, kw, moves):
+    def painter(cv, t, length):
+        scene(cv, 0, 0, w, h, t=t, length=length, **kw)
+    painter.moves = moves
+    return painter
+
+
+def picture_painter(picture, w, h):
+    moves = getattr(picture, 'moves', False)
+
+    def painter(cv, t, length):
+        for op in (picture(0, 0, w, h, t=t, length=length) if moves else picture(0, 0, w, h)):
+            op(cv)
+    painter.moves = moves
+    return painter
+
+
+def _shift(t, length, period, speed=4.0):
+    from .video import loop_shift
+    return loop_shift(t, length, period, speed)
+
+
+def _on(t, length, period=1.0):
+    from .video import blink
+    return blink(t, length, period)
+
+
 # -- screens ------------------------------------------------------------------------------------------------------
+# Each takes t and length (seconds into a clip of length seconds; length 0 is at rest, the picture its face shows),
+# and those in MOVING change while a clip plays, ending where they began.
 def _scene_off(cv, x, y, w, h, glass='#10161E', **_):
     """A screen switched off: dark glass with a streak of reflected light across its top left."""
     cv.rect(x, y, w, h, glass)
@@ -340,61 +387,85 @@ def _scene_off(cv, x, y, w, h, glass='#10161E', **_):
         cv.put(x + 1 + i, y + i, shade(g, 1.6))
 
 
-def _scene_lcd(cv, x, y, w, h, pal=('#0F380F', '#306230', '#8BAC0F', '#9BBC0F'), **_):
-    """A four-shade LCD: a pale sky, a hill, the ground and a little figure."""
+def _hill(i, w, centre, top, slope, s):
+    """A hill's height over column i of a world scrolled s pixels on, its tops a period apart, the first at centre;
+    the period is never less than the screen's width, so at rest there's the one hill the still picture has."""
+    period = max(w, 2 * int(top / slope) + 4)
+    d = (i + s - centre + period // 2) % period - period // 2
+    return int(max(0, top - abs(d) * slope)), period
+
+
+def _scene_lcd(cv, x, y, w, h, pal=('#0F380F', '#306230', '#8BAC0F', '#9BBC0F'), t=0.0, length=0.0, **_):
+    """A four-shade LCD: a pale sky, a hill, the ground and a cloud; while it plays, the hill and the ground go by and
+    the cloud drifts after them more slowly."""
     d, m, l, b = pal
     cv.rect(x, y, w, h, b)
     gy = y + h - max(2, h // 4)
     cv.rect(x, gy, w, y + h - gy, m)
     cv.rect(x, gy, w, 1, d)
-    # a hill and a cloud
+    _, period = _hill(0, w, w * 2 // 3, h // 3, 0.6, 0)
+    s = _shift(t, length, period)
     for i in range(w):
-        hill = int(max(0, (h // 3) - abs(i - w * 2 // 3) * 0.6))
+        hill, _ = _hill(i, w, w * 2 // 3, h // 3, 0.6, s)
         if hill:
             cv.rect(x + i, gy - hill, 1, hill, l)
     if w > 8:
-        cv.rect(x + 2, y + 2, 3, 1, l)
-        cv.rect(x + 3, y + 1, 2, 1, l)
+        c = _shift(t, length, w, 2.0)
+        for dx, dy in ((0, 1), (1, 1), (2, 1), (1, 0), (2, 0)):
+            cv.put(x + (2 + dx - c) % w, y + 1 + dy, cv.col(l))
 
 
-def _scene_sky(cv, x, y, w, h, sky=('#5C94FC', '#7CB0FF'), ground='#C84C0C', grass='#3CB043', sun='#FFE070', **_):
-    """A side-scroller: a sky, hills, a ground of bricks."""
+def _scene_sky(cv, x, y, w, h, sky=('#5C94FC', '#7CB0FF'), ground='#C84C0C', grass='#3CB043', sun='#FFE070', t=0.0,
+               length=0.0, **_):
+    """A side-scroller: a sky, hills, a ground of bricks; while it plays, the hills, the ground and the block go by,
+    the cloud drifts after them more slowly and the sun stays."""
     s1, s2 = sky
     for j in range(h):
         cv.rect(x, y + j, w, 1, s1 if j < h // 2 else s2)
     gy = y + h - max(2, h // 4)
+    _, period = _hill(0, w, w // 3, h // 3, 0.7, 0)
+    s = _shift(t, length, period)
     for i in range(w):
-        hill = int(max(0, (h // 3) - abs(i - w // 3) * 0.7))
+        hill, _ = _hill(i, w, w // 3, h // 3, 0.7, s)
         if hill:
             cv.rect(x + i, gy - hill, 1, hill, ('#2E8B3A', 0))
     cv.rect(x, gy, w, y + h - gy, ground)
     cv.rect(x, gy, w, 1, grass)
     for j in range(gy + 2, y + h, 2):
-        for i in range(x + (j % 4 == 0) * 2, x + w, 4):
+        for i in range(x + ((j % 4 == 0) * 2 - s) % 4, x + w, 4):
             cv.put(i, j, shade(cv.col(ground), -1.2))
     if w >= 10 and h >= 8:
         cv.disc(x + w - 3.5, y + 3.5, 1.6, sun)
-        cv.rect(x + 3, y + 3, 4, 1, '#FFFFFF')
-        cv.rect(x + 2, y + 4, 6, 1, '#FFFFFF')
+        c = _shift(t, length, w, 2.0)
+        for dx, dy, n in ((1, 3, 4), (0, 4, 6)):
+            for k in range(n):
+                cv.put(x + (2 + dx + k - c) % w, y + dy, cv.col('#FFFFFF'))
     if w >= 12:
-        cv.rect(x + w // 2, gy - 5, 3, 1, '#F8B800')
-        cv.rect(x + w // 2 + 1, gy - 6, 1, 1, '#FFE070')
+        # put(), not rect(): a block sliding off the left is at negative columns, which rect() counts from the right
+        for bx in ((w // 2 - s) % period, (w // 2 - s) % period - period):
+            for k in range(3):
+                cv.put(x + bx + k, gy - 5, cv.col('#F8B800'))
+            cv.put(x + bx + 1, gy - 6, cv.col('#FFE070'))
 
 
-def _scene_space(cv, x, y, w, h, bg='#05060E', star='#FFFFFF', planet='#C05AE0', **_):
+def _scene_space(cv, x, y, w, h, bg='#05060E', star='#FFFFFF', planet='#C05AE0', t=0.0, length=0.0, **_):
+    """Space: a scatter of stars and a planet; while it plays, the stars drift by and twinkle."""
     cv.rect(x, y, w, h, bg)
     # a seeded scatter (the same stars every build): a stepped hash lines them up in diagonals at some sizes
     rnd = random.Random(w * 1000 + h)
+    s = _shift(t, length, w, 2.0)
+    flip = not _on(t, length, 0.8)
     for i in range(w * h // 9):
         sx, sy = rnd.randrange(w), rnd.randrange(h)
-        cv.put(x + sx, y + sy, star if i % 3 else shade(cv.col(star), -2))
+        bright = (i % 3 != 0) != (flip and i % 2 == 0)
+        cv.put(x + (sx - s) % w, y + sy, star if bright else shade(cv.col(star), -2))
     if w >= 10 and h >= 8:
         cv.disc(x + w * 0.75, y + h * 0.35, min(w, h) * 0.18, planet)
         cv.disc(x + w * 0.75 - 0.8, y + h * 0.35 - 0.8, min(w, h) * 0.08, shade(cv.col(planet), 1.5))
 
 
-def _scene_text(cv, x, y, w, h, bg='#2030A0', fg='#A0B0FF', lines=('READY.',), border=None, **_):
-    """A computer's text screen: a border, then lines of text and a cursor."""
+def _scene_text(cv, x, y, w, h, bg='#2030A0', fg='#A0B0FF', lines=('READY.',), border=None, t=0.0, length=0.0, **_):
+    """A computer's text screen: a border, then lines of text and a cursor, which blinks while it plays."""
     if border:
         cv.rect(x, y, w, h, border)
         x, y, w, h = x + 1, y + 1, w - 2, h - 2
@@ -405,7 +476,7 @@ def _scene_text(cv, x, y, w, h, bg='#2030A0', fg='#A0B0FF', lines=('READY.',), b
             break
         cv.text(x + 1, ty, line[: max(0, (w - 1) // 4)], fg)
         ty += 6
-    if ty + 4 <= y + h:
+    if ty + 4 <= y + h and _on(t, length):
         cv.rect(x + 1, ty, 3, 4, fg)
 
 
@@ -422,21 +493,25 @@ def _scene_desktop(cv, x, y, w, h, bg='#108080', bar='#C0C0C0', icon='#FFFFFF', 
         cv.rect(wx, wy, w // 2, 1, '#102080')
 
 
-def _scene_title(cv, x, y, w, h, bg=('#200850', '#6020A0'), title='PLAY', fg='#FFE040', **_):
+def _scene_title(cv, x, y, w, h, bg=('#200850', '#6020A0'), title='PLAY', fg='#FFE040', t=0.0, length=0.0, **_):
+    """A game's title screen: its name over two bands, and a dotted line under it that blinks while it plays."""
     for j in range(h):
         cv.rect(x, y + j, w, 1, bg[0] if j < h // 2 else bg[1])
     tw = font.measure(title)
     if tw <= w - 2 and h >= 7:
         cv.text(x + (w - tw) // 2, y + (h - 5) // 2, title, fg)
-    for i in range(0, w, 3):
-        cv.put(x + i, y + h - 2, shade(cv.col(fg), -1))
+    if _on(t, length, 0.8):
+        for i in range(0, w, 3):
+            cv.put(x + i, y + h - 2, shade(cv.col(fg), -1))
 
 
-def _scene_vector(cv, x, y, w, h, **_):
-    """A vector monitor: black, with bright lines."""
+def _scene_vector(cv, x, y, w, h, t=0.0, length=0.0, **_):
+    """A vector monitor: black, with bright lines; while it plays, the mountains along its foot go by."""
     cv.rect(x, y, w, h, '#020204')
+    s = _shift(t, length, w, 3.0)
     for i in range(w):
-        cv.put(x + i, y + h - 2 - (i * 3 // max(1, w)) % 2, '#E0F0FF')
+        k = (i + s) % w
+        cv.put(x + i, y + h - 2 - (k * 3 // max(1, w)) % 2, '#E0F0FF')
     for i in range(min(w, h) // 2):
         cv.put(x + w // 2 - i, y + h // 3 + i // 2, '#E0F0FF')
         cv.put(x + w // 2 + i, y + h // 3 + i // 2, '#E0F0FF')
@@ -446,8 +521,9 @@ SCENES = {
     'off': _scene_off, 'lcd': _scene_lcd, 'sky': _scene_sky, 'space': _scene_space, 'text': _scene_text,
     'desktop': _scene_desktop, 'title': _scene_title, 'vector': _scene_vector,
 }
+MOVING = {'lcd', 'sky', 'space', 'text', 'title', 'vector'}
 
-# Little figures for screens, made as thin boxes that move over the picture.
+
 SPRITES = {
     'hero': ['.###.', '#####', '#.#.#', '#####', '.#.#.'],
     'ship': ['..#..', '.###.', '##.##', '#####', '#.#.#'],

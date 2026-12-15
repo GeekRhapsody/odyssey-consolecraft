@@ -3,6 +3,7 @@ or plug into it, the Saturn, the Dreamcast, the Game Gear and the Pico."""
 import math
 
 from craft import DESK, TABLE, UPRIGHT, C, DOTS, H, P, R, S, SCREEN, SLOT, T, V, VENTS, Model, font, parts
+from craft.motion import out_back
 from systems import card
 
 # Narrow glyphs for badges a few pixels too small for T()'s 3x5 letters.
@@ -537,7 +538,7 @@ def mastersystem(mid):
 
     pad = m.part('pad', (-12, 0, 20))
     pad.box((-20, 0, 16.5), (-4, 2.4, 23.5), '#1C1C22', name='pad_body',
-            top=[R(1, 1, 6, 5, '#2C2C34'), T(7, 1, 'SEGA', '#E8E8EE', tiny=True), R(8, 5, 7, 1, red),
+            top=[R(1, 1, 6, 5, '#2C2C34'), R(8, 5, 7, 1, red),
                  R(9, 2, 2, 2, '#121216'), R(12, 2, 2, 2, '#121216')])
     dpad = parts.cross(pad, 'pad_dpad', -16, 2.42, 20, size=5, h=0.5, colour='#3A3A42')
     one = parts.button(pad, 'pad_1', (-10.8, 2.42, 18.8), (-9.2, 3.0, 20.4), '#30303A', top=[P(0, 0, 'base+1.4')])
@@ -603,6 +604,11 @@ def gamegear(mid):
     c.path(ship, 2.0, 1.9, [(3, 3, 0), (7, -2, 0), (10, 2, 0), (6, -4, 0), (2, 1, 0)])
     for k in range(6):
         c.press(one if k % 2 else two, 2.1 + 0.28 * k, depth=0.5, dur=0.14, axis=(0, 0, -1))
+    # two of the shots hit: a star pops out over the ship each time
+    star = parts.item(body, 'gg_star', 'star', {'#': '#F8E040'}, -3.5, 14.5, 0)
+    for t in (2.38, 3.22):
+        x, y, _ = c.value(ship, 'position', t + 0.1)
+        c.pop_out(star, t + 0.05, 0.55, (x, y + 6, 7.3))
     c.curve(dpad, 'rotation', 2.0, 1.9, lambda u: (10 * math.sin(2 * math.pi * 2 * u), 10 * math.sin(2 * math.pi * 3 * u), 0))
     c.curve(body, 'rotation', 2.0, 1.9, lambda u: (0, 0, 7 * math.sin(2 * math.pi * 2 * u) * math.sin(math.pi * u)))
     c.tween(power, 'position', 4.3, 0.12, (-2.5, 0, 0))
@@ -658,7 +664,8 @@ def segapico(mid):
         c.press(pen, t, depth=0.5, dur=0.16)
     c.press(red, 1.3, depth=0.8)
     c.squash(base, 1.35, 0.05, 0.3)
-    c.tween(leaf, 'rotation', 1.9, 0.8, (0, -180, 0), ease='out_back')
+    # the page lands on the left one and bounces back off it: overshooting, it would swing through the book
+    c.tween(leaf, 'rotation', 1.9, 0.8, (0, -180, 0), ease=lambda u: 1 - abs(1 - out_back(u)))
     c.tween(leaf, 'rotation', 3.3, 0.8, (0, 180, 0), ease='inout')
     c.path(pen, 2.0, 1.1, [(2, 1.5, 0), (-2, 1.5, -1), (0, 1, 0)])
     c.wiggle(lid, 4.15, 0.8, amp=(5, 0, 0), cycles=2)

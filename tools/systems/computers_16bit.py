@@ -4,7 +4,7 @@ glass, figures and a pointer on it, a mouse, rows of keys, a 5.25-inch floppy) a
 import math
 import random
 
-from craft import DESK, C, DIAG, F, H, KEYS, LED, P, R, SLOT, STRIPES, T, V, VENTS, Model, parts
+from craft import DESK, C, DIAG, F, H, KEYS, LED, P, PICTURE, R, SLOT, STRIPES, T, V, VENTS, Model, parts, video
 from craft.colour import shade
 from craft.motion import out_back
 from systems import card
@@ -25,7 +25,7 @@ def monitor(parent, name, cx, y, cz, w, h, d, colour, screen, inset=2, chin=0, b
     fd = front_d or max(2, round(d * 0.4))
     gx, gy, sw, sh = glass or (inset, inset, w - 2 * inset, h - 2 * inset - chin)
     ops = [R(gx - 1, gy - 1, sw + 2, sh + 2, bezel)] if bezel else []
-    ops += screen(gx, gy, sw, sh) + list(extra)
+    ops += [PICTURE(gx, gy, sw, sh, screen)] + list(extra)
     part.box((cx - w / 2, y, cz - fd), (cx + w / 2, y + h, cz), colour, name=f'{name}_front', front=ops)
     if d > fd:
         bw, bh = w * 0.75, h * 0.75
@@ -44,17 +44,17 @@ def glass_size(mon):
 
 
 def picture(parent, name, glass, ops, rect=None, colour='#000000', lift=0.0, pivot=None):
-    """A picture waiting just behind a screen's glass (a monitor's .screen) at rest, which c.show(p, spans, p.out)
-    brings out over it: rect = (x0, y0, x1, y1) in the model's units (the whole glass by default); ops paint it from
-    its own top left. lift brings it further out, over another picture shown at the same time; pivot (x, y) is where
-    it grows from, if a clip scales it (zoom())."""
-    x0, y0, x1, y1, z = glass
-    if rect:
-        x0, y0, x1, y1 = rect
-    p = parent.part(name, (pivot[0], pivot[1], z) if pivot else ((x0 + x1) / 2, (y0 + y1) / 2, z))
-    p.box((x0, y0, z - 0.22), (x1, y1, z - 0.02), colour, rim=False, front=ops,
-          flat=('back', 'left', 'right', 'top', 'bottom'), name=f'{name}_pic')
-    p.out = (0, 0, 0.26 + lift)
+    """A picture drawn into the screen's video (parent's screen, glass its .screen) while a clip brings it out
+    (c.show(p, spans, p.out), or zoom()): rect = (x0, y0, x1, y1) in the model's units (the whole glass by default);
+    ops paint it from its own top left. lift draws it over another picture shown at the same time; pivot (x, y) is
+    where it grows from, if a clip scales it (zoom())."""
+    gx0, gy0, gx1, gy1, z = glass
+    x0, y0, x1, y1 = rect or (gx0, gy0, gx1, gy1)
+    px, py = pivot or ((x0 + x1) / 2, (y0 + y1) / 2)
+    p = parent.part(name, (px, py, z))
+    p.virtual, p.out = True, (0, 0, 1)
+    area = (round(x0 - gx0), round(gy1 - y1), round(x1 - x0), round(y1 - y0))
+    parent.screen_layers.append(video.Window(p, ops, area, (px - gx0, gy1 - py), lift, colour))
     return p
 
 
@@ -83,7 +83,7 @@ def mouse(parent, name, cx, y, cz, colour, w=4, d=6, h=1.6, buttons=2, seam='bas
     btn = part.part(f'{name}_buttons', (cx, y + h, cz - d / 2 + 1)) if clicks else part
     btn.box((cx - w / 2, y + 0.1, cz - d / 2), (cx + w / 2, y + h, cz - d / 2 + 2), keys or colour,
             name=f'{name}_keys', rim=False, top=seams, flat=('left', 'right', 'bottom', 'back', 'front'))
-    part.box((cx - 0.3, y, cz - d / 2 - 4), (cx + 0.3, y + 0.5, cz - d / 2), '#34322E', rim=False, flat=ALL,
+    part.box((cx - 0.3, y, cz - d / 2 - 3), (cx + 0.3, y + 0.5, cz - d / 2), '#34322E', rim=False, flat=ALL,
              name=f'{name}_lead')
     part.button = btn
     return part
@@ -103,9 +103,10 @@ def glide(c, ptr, mouse_part, moves, gain=1.6):
 
 
 def click(c, mouse_part, t, double=False):
-    """The mouse's button clicked (twice, double), the mouse dipping under the finger."""
+    """The mouse's button clicked (twice, double), the mouse dipping under the finger: the button goes down no
+    further than the floor it stands on can take."""
     for k in range(2 if double else 1):
-        c.press(mouse_part.button, t + 0.16 * k, depth=0.5, dur=0.12)
+        c.press(mouse_part.button, t + 0.16 * k, depth=0.3, dur=0.12)
         c.curve(mouse_part, 'scale', t + 0.16 * k, 0.12, lambda u: (0, -0.12 * math.sin(math.pi * u), 0))
 
 
@@ -122,6 +123,7 @@ def key_rows(parent, name, x0, x1, y, z_front, rows, key, gap, pitch=2.0, h=0.6,
         part.box((x0, yy, z1 - pitch + 0.25), (x1, yy + h, z1), key, rim=False, name=f'{name}{k}_keys',
                  top=top, front=[H(0, 0, n, 'base-1')],
                  flat=('back', 'left', 'right', 'bottom'))
+        part.kind = 'button'   # a row of keys, pressed into its deck (check.py lets it go a little way)
         out.append(part)
     return out
 
@@ -300,7 +302,7 @@ def atari_st(mid):
     fkeys = []
     for k in range(10):
         fkeys += [H(2 + 3 * k, 1, 2, light), H(1 + 3 * k, 2, 2, light), H(1 + 3 * k, 3, 2, 'base-0.8')]
-    comp.box((-25, 0, -3), (25, 4.4, 2), case, name='band', top=fkeys + [T(32, 0, 'ATARI', '#2A3A7A')],
+    comp.box((-25, 0, -3), (25, 4.4, 2), case, name='band', top=fkeys + [T(31, 0, 'ATARI', '#2A3A7A')],
              front=[H(0, 1, 50, 'base-0.5')])
     keys = [KEYS(2, 1, 32, 9, key, '#8E8878'), R(1, 1, 1, 9, '#8E8878'), R(36, 1, 5, 4, light), P(38, 7, key),
             R(37, 9, 3, 1, key), KEYS(42, 1, 7, 9, key, '#8E8878', stagger=False), LED(2, 12, '#40D050')]
@@ -321,7 +323,7 @@ def atari_st(mid):
     c.slide(disk, 0.1, 0.5, (5, 0, 0), hold=0.05, ease_out='out', ease_back='in_back')
     c.squash(comp, 0.6, 0.08, 0.35)
     c.hop(rat, 0.2, dur=0.4, height=1.5, squash=0.15)
-    glide(c, ptr, rat, [(0.55, 0.4, (-12, 2)), (1.5, 0.35, (-4, 4)), (4.65, 0.45, (0, 0))])
+    glide(c, ptr, rat, [(0.55, 0.4, (-12, 2)), (1.5, 0.35, (-4, 4)), (4.65, 0.45, (0, 0))], gain=4)
     click(c, rat, 1.0, double=True)
     c.show(win, [(1.3, 2.3)], win.out)
     click(c, rat, 1.95, double=True)
@@ -421,7 +423,8 @@ def archimedes(mid):
 
     c = m.clip('focused', 5.4)
     c.hop(rat, 0.05, dur=0.35, height=1.2, squash=0.15)
-    glide(c, ptr, rat, [(0.3, 0.4, (-12, -11)), (1.2, 0.3, (-9, -5)), (3.3, 0.25, (-3, -4)), (4.5, 0.4, (0, 0))])
+    glide(c, ptr, rat, [(0.3, 0.4, (-12, -11)), (1.2, 0.3, (-9, -5)), (3.3, 0.25, (-3, -4)), (4.5, 0.4, (0, 0))],
+          gain=6)
     click(c, rat, 0.8)
     c.show(fil, [(0.95, 2.0)], fil.out)
     click(c, rat, 1.6, double=True)
@@ -471,7 +474,7 @@ def macintosh(mid):
     case = '#D8D0BC'
     desk = m.part('desk', (0, 0, 0))
     mac = desk.part('mac', (0, 0, -4))
-    face = [R(2, 2, 20, 16, 'base-1.4'), R(3, 3, 18, 14, '#101010')] + mac_desktop(4, 4, 16, 12) + [
+    face = [R(2, 2, 20, 16, 'base-1.4'), R(3, 3, 18, 14, '#101010'), PICTURE(4, 4, 16, 12, mac_desktop),
             SLOT(12, 22, 7, 1), R(17, 23, 2, 1, 'base-0.8'),
             STRIPES(3, 25, 2, ['#5EBD3E', '#FFB900', '#F78200', '#E23838', '#973999', '#009CDF'])]
     mac.box((-12, 2, -20), (12, 34, 8), case, name='case', front=face,
@@ -585,8 +588,9 @@ def apple2gs(mid):
     c.tween(balloon, 'position', 4.5, 0.03, tuple(-v for v in balloon.out))
     wave(c, rows, 2.7, gap=0.08)
     wave(c, rows, 3.3, gap=0.08, back=True)
-    c.hop(gs, 3.95, dur=0.55, height=2.5, squash=0.12)
-    c.hop(drive, 4.05, dur=0.45, height=1.5, squash=0.12)
+    # they land together: squashed any wider, the IIGS and its drive would spread into each other
+    c.hop(gs, 3.95, dur=0.55, height=2.5, squash=0.09)
+    c.hop(drive, 4.05, dur=0.45, height=1.5, squash=0.08)
     c.hop(rat, 4.15, dur=0.4, height=1.2, squash=0.12)
     return m
 
@@ -662,7 +666,7 @@ def x68_title(x, y, w, h):
     """A made-up shooting game's title in the X68000's colours: stars, a burning planet, the title."""
     ops = starfield(x, y, w, h, bg='#05031A')
     ops += [C(x + w / 2, y + h + 9, 13, '#C0401A'), C(x + w / 2, y + h + 9, 11.5, '#F07A2A'),
-            R(x + 1, y + 2, w - 2, 7, '#20084A'), H(x + 1, y + 8, w - 2, '#E83A6A'), T(x + 2, y + 3, 'ZEPHYR', '#50F0FF')]
+            R(x, y + 2, w, 7, '#20084A'), H(x, y + 8, w, '#E83A6A'), T(x + (w - 23) // 2, y + 3, 'ZEPHYR', '#50F0FF')]
     return ops
 
 
@@ -689,7 +693,7 @@ def x68000(mid):
     rf = [LED(2, 3, '#2A6A3A'), LED(2, 5, '#6A5A2A'), LED(2, 7, '#3AE060')]
     rf += [T(2, 11 + 4 * k, ch, '#5A5C60', tiny=True) for k, ch in enumerate('SHARP')]
     right.box((-18.5, 3, -14), (-12.5, 31, 12), case, name='right', front=rf,
-              right=[VENTS(3, 3, 20, 22, 'base-0.8', period=2, vertical=True), T(6, 2, 'X68000', '#5A5C60')])
+              right=[VENTS(3, 3, 20, 22, 'base-0.8', period=2, vertical=True), T(2, 2, 'X68000', '#5A5C60')])
     disk = floppy525(left, 'disk', -24, 17.5, 6.5, size=9, side=True)
     busy = parts.light(left, 'busy', (-23, 26, 12), (-22, 27, 12), '#FF3A2C')
     stand = desk.part('stand', (5, 0, -6))

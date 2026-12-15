@@ -184,6 +184,9 @@ def neo_geo_pocket(mid):
     c.path(stick, 1.7, 0.6, [(0, -1.5, 0), (1.1, -1.1, 0), (1.5, 0, 0)], channel='position')
     c.press(a, 2.3, depth=0.5, axis=(0, 0, -1))
     c.hop(fighter, 2.25, dur=0.5, height=3, squash=0.0)
+    # a coin pops out over the fighter's head as it jumps
+    coin = parts.item(body, 'ngp_coin', 'coin', {'#': '#F8D040' if colour else NGP_PAL[0]}, -3, 15.5, 0)
+    c.pop_out(coin, 2.35, 0.6, (0, 7, 6.8))
     c.show(holder, [(2.35, 3.25)], (0, 0, 0.62))
     c.tween(ball, 'position', 2.35, 0.9, (9, 0, 0), ease='linear')
     c.tween(ball, 'position', 3.3, 0.1, (-9, 0, 0), ease='linear')

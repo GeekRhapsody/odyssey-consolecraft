@@ -1,6 +1,6 @@
 # Making ConsoleCraft's cards
 
-Every card is a Python function in `tools/systems/` that builds a `craft.Model`: parts (Blockbench's groups) holding boxes (Blockbench's cubes) whose faces are painted in pixel art, and a `focused` clip. `tools/build.py` writes the card's Blockbench project (`blockbench/<id>.bbmodel`), has Blockbench export it as a glTF binary, and finishes that for the launcher (`models/systems/<id>.glb`). Open any `.bbmodel` in Blockbench to look at a card, turn it and play its clip.
+Every card is a Python function in `tools/systems/` that builds a `craft.Model`: parts (the glTF's nodes, Blockbench's groups) holding boxes (Blockbench's cubes) whose faces are painted in pixel art, and a `focused` clip. `tools/build.py` writes the card for the launcher (`models/systems/<id>.glb`, by `craft/gltf.py`), its screen's video if it has one that plays (`videos/<id>.mp4`, by `craft/video.py`), and a Blockbench project to look at it in (`blockbench/<id>.bbmodel`: turn the card, play its clip; its screen shows its rest picture, and edits there don't come back into the build).
 
 Read three cards before writing one: `game_boy` in `systems/nintendo_handhelds.py` (a handheld standing up), `ps2` in `systems/sony.py` (a console, a tray, a disc and a pad) and `c64` in `systems/computers_8bit.py` (a computer, its monitor and a drive). `favourites` in `systems/collections.py` is an emblem.
 
@@ -15,9 +15,9 @@ python tools/preview.py card <id> --name=<yours>                a strip of the c
 python tools/preview.py grid --name=<yours> --columns=4 --rows=3   the systems grid, to see cards at grid size
 ```
 
-- `build.py` prints each card's boxes, parts and triangles, then Blockbench's export and the inspector's verdict. A card must be "accepted as a system model" with no warning.
+- `build.py` prints each card's boxes, parts, triangles and size, whether its screen plays, and the inspector's verdict. A card must be "accepted as a system model" with no warning. It needs ffmpeg on the PATH for the screens' videos; 180 cards take about a minute.
 - `preview.py` needs the launcher (`../OdysseyLauncher`, built with `dotnet build`) and Godot (`GODOT`, its console exe). Its strips are 250 × 276 frames, every 0.5 s of the clip from its start: look at them with an image viewer. `grid` shows Favourites, Recently played, All games and then your systems by name.
-- theme.toml already names every system's card (`python tools/build.py --theme` rewrites it, with each card's note: leave that to whoever finishes the set).
+- theme.toml names every system's card and its video (`python tools/build.py --theme` rewrites it, with each card's note and a `video` line for each card whose screen plays: run it after a build that adds or removes a screen).
 
 ## Units and poses
 
@@ -63,14 +63,27 @@ Each face is painted on its own canvas, as you look at it from outside: x left t
 | `WOOD(x, y, w, h, c)` | wood grain |
 | `KEYS(x, y, w, h, key, gap, pitch)` | a keyboard's keys from above |
 | `LABEL(x, y, w, h, bg, art, title)` | a made-up game's label |
-| `SCREEN(x, y, w, h, scene, **args)` | a picture: `off`, `lcd` (4 greens, `pal=`), `sky` (a side-scroller), `space`, `text` (`bg`, `fg`, `border`, `lines`), `desktop`, `title` (`title=`), `vector` |
+| `SCREEN(x, y, w, h, scene, **args)` | a screen's picture: `off`, `lcd` (4 greens, `pal=`), `sky` (a side-scroller), `space`, `text` (`bg`, `fg`, `border`, `lines`), `desktop`, `title` (`title=`), `vector`. It plays (below) unless it's `off` or `desktop` |
+| `PICTURE(x, y, w, h, picture, corners=)` | a screen showing `picture(x, y, w, h)`'s ops; it plays if pictures come and go over it or the picture moves. `corners=` rounds the glass's corners in that colour |
 
 Colours are `'#RRGGBB'`, a name from `craft.NAMED` (`black`, `grey`, `red`, `wood`, `glass`, `led`, ...), `'base'` (the box's colour), `'base+1'` or `'base-1.5'` (steps along its ramp: darker steps are cooler, lighter ones warmer, as pixel artists shade), or `(colour, k)`.
+
+## Screens that play
+
+The launcher plays a card's video on one material of the card, its screen, while the card is focused, starting with its `focused` clip each time it loops (the launcher's docs/THEMING.md, "Card videos"). The kit makes that video from the card's own screen, in its own pixels.
+
+- A screen registers itself where it's painted: `SCREEN`, `PICTURE`, the arcade's `SCR`, `GAME(..., screen=True)` (engines.py) and `TURNED` (oddities_handhelds.py). Its glass is that part of the face, turned or tipped with its box; on a face painted across several boxes (`_rounded`), it belongs to the box holding its middle. The build puts a quad 0.03 in front of it with the `video` material, its texture the screen's first frame.
+- **The first frame is the rest picture**, the face's own paint, so a card looks the same until it's focused; and the last frames come back to it, so the loop is seamless.
+- **A picture moves** if its function takes `t` and `length` (seconds into a clip of `length` seconds; `length` 0 is at rest) and is marked `picture.moves = True` (or decorated with `video.moving`). At `t` 0 it must paint exactly its still picture. `video.loop_shift(t, length, period, speed)` scrolls by whole pixels and a whole number of periods by the clip's end; `video.blink(t, length, period)` blinks, on at rest and at the end. A picture can follow the card's own clip by its times (the Z-machine's typing, the Palm's tap).
+- **Pictures that come and go over a screen** are drawn into its video, timed by the clip as their boxes used to be: `overlay()` and `sprite()` (computers_8bit.py) and `picture()` (computers_16bit.py) make parts with no geometry (`Part.virtual`) on the screen's part, which `c.show`, `c.path`, `zoom()` and the rest move as before. Figures of a box a pixel (`figure()`, `pointer()`, `parts.pixels`) stay 3D, in front of the glass.
+- The launcher plays one video a card: the one with pictures coming and going over it, or else its biggest screen that moves. The build stops if pictures come and go on a part with no screen painted on it.
+- Never paint outside a screen's rectangle: the video can't show it, and it hides under the glass. Text that doesn't fit its face or screen is cut off (`T` doesn't wrap): measure it with `font.measure`.
 
 ## Shared pieces (`craft.parts`)
 
 - `light(parent, name, frm, to, colour, face='front')`: a lamp that is off at rest (sunk just under the surface); `clip.show(lamp, [(t_on, t_off), ...], lamp.out)` lights it.
 - `pixels(parent, name, 'hero' or rows, {'#': colour}, x0, ytop, z0)`: a figure of one box a pixel, standing in front of a screen, to move over it. `paint.SPRITES` has `hero`, `ship`, `ghost`, `star`, `heart`, `coin`, `note`, `ball`; make your own (original shapes, never a game's character).
+- `item(parent, name, sprite, pal, x, y, z)`: something that pops out (`c.pop_out`): a figure centred on (x, y, z) at rest, which must be inside the card (it's too small to see there, but it counts towards the card's size).
 - `cartridge(...)`, `disc(...)`, `floppy(...)`, `cassette(...)`: media with made-up labels.
 - `crt(parent, name, cx, y, cz, w, h, d, colour, scene=..., bezel=..., scene_args=...)`: a television or monitor; its `.screen` is the glass's rectangle, for figures.
 - `keyboard(parent, name, cx, y, cz, w, d, colour, keys=..., h=..., back_h=..., top=[...])`: a keyboard slab with painted keys.
@@ -91,6 +104,7 @@ c.wiggle(part, t, dur, amp=(0, 0, 8), cycles=2); c.shake(part, t, dur, amp=(0.4,
 c.turn(part, t, dur, (0, 360, 0))               # whole turns only (so are hop's and pop's spins)
 c.path(sprite, t, dur, [(dx, dy, dz), ...])     # through offsets and back to rest
 c.show(lamp, [(t_on, t_off)], lamp.out)         # held jumps (lights, things hidden at rest)
+c.pop_out(coin, t, 0.6, (dx, dy, dz))           # an item (parts.item) out of nothing, a turn, and gone
 c.hide(part, [(t_off, t_on)])                   # scaled to nothing for a while
 c.tween(part, 'position', t, dur, delta)        # move and stay (a later tween brings it back)
 c.curve(part, 'rotation', t, dur, lambda u: (...))   # anything else: a delta for u from 0 to 1, 0 at both ends
@@ -98,7 +112,8 @@ c.curve(part, 'rotation', t, dur, lambda u: (...))   # anything else: a delta fo
 
 - Moves add up, so a hop and a wiggle on the same part combine. Positions are pixels in the part's parent's frame, rotations degrees about the pivot, scales are added to 1.
 - **A clip starts and ends at the rest pose** (the launcher blends into it from rest, and back). Moves that end away from rest must be undone by the end. Rotations may end on whole turns (360°).
-- The rest pose is the card as it stands when it isn't focused, so it must look right: the cartridge in its slot, the tray shut, the lid closed, the screen showing something. Anything that only appears in the clip (a disc on a tray, a lit lamp) waits inside the body at rest.
+- The rest pose is the card as it stands when it isn't focused, so it must look right: the cartridge in its slot, the tray shut, the lid closed, the screen showing something. Anything that only appears in the clip waits inside the body at rest (a disc on a tray, a lit lamp), or rests at almost nothing (`pop_out`: a coin, a heart, a note, from inside the body, out to its offset while still too small to see, then grown; give a spinning item room for its width in front of what it's over).
+- `c.value(part, channel, t)` is a channel's value at t: where a figure's run has taken it when something pops out over it.
 - A channel is either smooth (moves) or held (`show`, `hide`, `step`), never both: give a lamp its own part.
 - **Playful**: anticipation before a jump, squash on landing, overshoot, a little celebration at the end. Tell a small story: media out with a flourish and back in, the power lamp coming on, a figure hopping on the screen, the pad's buttons pressed, a happy wobble. Keep the motion readable at grid size and calm enough to loop.
 
@@ -116,7 +131,8 @@ ConsoleCraft follows the Blockbench community's style:
 
 ## Checking a card
 
-1. `build.py --inspect` accepts it, with no warning, and `python tools/check.py <ids>` passes it (each part's boxes are its node's mesh, the clip ends at rest, no faces in one plane where they overlap).
+1. `build.py --inspect` accepts it, with no warning, and `python tools/check.py <ids>` passes it: the clip ends at rest, no faces in one plane where they overlap, and nothing passes through anything else in the clip (more than 0.3 px; boxes touching at rest, such as a button on its panel, may press 0.8 into each other; lamps (`parts.light`) and figures meeting figures are let be). A pad hopping into its console, a mouse gliding into the keyboard, a cartridge spun through a switch: move it further, raise the hop or turn it while it's clear.
 2. At grid size it reads as that system at a glance: its silhouette, its colours, one or two telling details.
 3. Its strip shows the clip working: things move the way you meant, nothing pokes through where it shouldn't, and it ends at rest.
-4. No flicker (coplanar faces), no magenta (a face that missed the atlas), no painted detail hidden under a box.
+4. No flicker (coplanar faces), no magenta (a face that missed the atlas), no painted detail hidden under a box, no text cut off at a face's edge.
+5. If its screen plays, `python tools/preview.py clip <id>` shows the screen moving with the clip, starting and ending on its rest picture.

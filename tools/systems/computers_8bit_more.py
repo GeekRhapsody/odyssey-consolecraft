@@ -3,7 +3,7 @@ television or monitor of their time. computers_8bit.py has the pieces they share
 portable television."""
 import math
 
-from craft import DESK, BTN, C, DOTS, H, LABEL, LED, P, R, S, SLOT, STRIPES, T, VENTS, Model, font, parts
+from craft import DESK, BTN, C, DOTS, H, LABEL, LED, P, PICTURE, R, S, SLOT, STRIPES, T, VENTS, Model, font, parts
 from systems import card
 from systems.computers_8bit import (BANDS, CT, MINI, flicker, floppy525, figure, key_rows, krow, monitor,
                                     overlay, recorder, side_trip, sprite, television, text_screen, type_on, wave)
@@ -162,7 +162,9 @@ def bbcmicro(mid):
     drive.box((-17, 5, -10), (17, 12, 5), case, name='drive_case',
               front=bay + [op for op in (R(18, 1, 15, 5, '#3A3632'), SLOT(20, 3, 11, 1), LED(31, 1, '#5A1410'))],
               top=[H(1, 3, 32, 'base-0.6')])
-    latch = drive.part('latch', (-8.5, 8.5, 5))
+    # the latch lies across the slot at rest: it turns up about its top right corner, clear of the disk, and the
+    # disk comes all the way out before it flips, clear of the latch standing in front of the slot
+    latch = drive.part('latch', (-6.5, 8.8, 5))
     latch.box((-10.5, 8.2, 5), (-6.5, 8.8, 5.6), '#B8B0A0', name='latch_lever', rim=False)
     busy = parts.light(drive, 'busy', (-3.5, 10.5, 0), (-2.5, 11.5, 5), '#FF3020')
     disk = floppy525(drive, 'disk', -8.5, 8.3, -0.6, standing=False)
@@ -175,11 +177,13 @@ def bbcmicro(mid):
     ship = sprite(cub, 'ship', ['.#.', '###'], {'#': TTX['cyan']}, TTX['black'], 4, 15, layer=3)
 
     c = m.clip('focused', 6.0)
-    c.slide(disk, 0.1, 1.3, (0, 0, 9), hold=0.5)
+    c.slide(disk, 0.1, 1.3, (0, 0, 12), hold=0.5)
     c.pop(disk, 0.45, 0.6, (0, 6, 2), spin=(360, 0, 0))
     c.squash(drive, 1.42, 0.08, 0.3)
-    c.tween(latch, 'rotation', 0.05, 0.15, (0, 0, -90))
-    c.tween(latch, 'rotation', 1.5, 0.2, (0, 0, 90), ease='out_back')
+    # up before the disk moves, and on its way down by the time the thump's rebound stretches the drive, which would
+    # press it into the monitor's face
+    c.tween(latch, 'rotation', 0.0, 0.12, (0, 0, -90))
+    c.tween(latch, 'rotation', 1.45, 0.2, (0, 0, 90), ease='out_back')
     type_on(c, rows, 1.9, ((1, 5),), gap=0.3, depth=0.4, dur=0.25)
     c.show(busy, [(2.1, 2.3), (2.4, 2.5), (2.6, 2.9), (3.0, 3.1), (3.2, 3.5)], busy.out)
     c.show(title, [(2.4, 3.8)], title.out)
@@ -402,7 +406,8 @@ def msx2(mid):
 
     c = m.clip('focused', 5.6)
     c.press(eject, 0.1, depth=0.3, axis=(-1, 0, 0))
-    side_trip(c, disk, 0.2, 1.2, (8.5, 0, 0), up=8, lean=7)
+    # leaning back only a little: the monitor stands on the main unit just left of the slot
+    side_trip(c, disk, 0.2, 1.2, (8.5, 0, 0), up=8, lean=2.5)
     c.squash(main, 1.42, 0.08, 0.3)
     c.show(fdd, [(1.5, 1.7), (1.8, 1.9), (2.0, 2.4), (2.5, 2.6), (2.7, 3.0)], fdd.out)
     c.show(basic, [(1.5, 2.6)], basic.out)
@@ -460,7 +465,8 @@ def msxturbor(mid):
     ship = sprite(tv, 'ship', ['.#.', '###', '#.#'], {'#': TMS['cyan']}, '#000000', 12, 13, layer=4)
 
     c = m.clip('focused', 5.6)
-    side_trip(c, disk, 0.1, 1.3, (8.5, 0, 0), up=9, lean=8, spin=(0, 720, 0))
+    # out towards the front as well, so the spinning disk's corners clear the band's overhanging end as it rises
+    side_trip(c, disk, 0.1, 1.3, (8.5, 0, 3), up=9, lean=8, spin=(0, 720, 0))
     c.squash(tr, 1.42, 0.08, 0.3)
     c.show(fdd, [(1.5, 1.7), (1.8, 2.2), (2.3, 2.4), (2.5, 2.8)], fdd.out)
     c.show(r800, [(2.85, 5.3)], r800.out)
@@ -562,8 +568,8 @@ def trs80(mid):
     disp = desk.part('display', (-1, 0, -8))
     rest = text_screen('#000000', '#000000', TRS_INK, ['MEMORY SIZE?', 'RADIO SHACK LEVEL II BASIC', 'READY',
                                                        ('>', TRS_INK, True)], bw=1, bh=1, cursor=TRS_INK)
-    face = [R(1, 1, 32, 22, '#1F1C14'), R(1, 23, 32, 5, '#B8B8B4')] + rest(2, 2, 26, 20) + \
-           [R(29, 3, 3, 6, '#2A2A2C'), MINI(29, 4, 'TRS', '#C8C8C4'), DOTS(3, 24, 12, 3, '#5A5A58'),
+    face = [R(1, 1, 32, 22, '#1F1C14'), R(1, 23, 32, 5, '#B8B8B4'), PICTURE(2, 2, 26, 20, rest),
+            R(29, 3, 3, 6, '#2A2A2C'), MINI(29, 4, 'TRS', '#C8C8C4'), DOTS(3, 24, 12, 3, '#5A5A58'),
             BTN(21, 24, '#3A3A3C', 2), BTN(25, 24, '#3A3A3C', 2), BTN(29, 24, '#3A3A3C', 2)]
     disp.box((-18, 0, -8), (16, 28, -2), '#2A2A2E', name='display_front', front=face)
     disp.box((-14, 1, -20), (12, 24, -8), '#2A2A2E', name='display_back', flat=('left', 'right', 'top'),
@@ -751,14 +757,16 @@ def adam(mid):
     case, light = '#D8CFC0', '#ECE5C7'
     desk = m.part('desk', (0, 0, 0))
     tv = television(desk, -10, 0, -8, _adam_smart, wood=True)
-    con = desk.part('console', (-10, 0, 4))
-    con.box((-24, 0, -3), (4, 6, 12), case, name='console_case',
+    # the console stands just in front of the television, so the pack comes all the way out of its drive without
+    # reaching the keyboard's back row
+    con = desk.part('console', (-10, 0, -0.6))
+    con.box((-24, 0, -7.6), (4, 6, 7.4), case, name='console_case',
             front=[R(1, 1, 26, 2, '#3A2E2A'), MINI(2, 1, 'ADAM', '#F2F2EE'),
                    STRIPES(12, 1, 10, ['#D83A2E', '#F08A2A'], 1), R(2, 3, 9, 2, '#2A2A2E'), H(3, 4, 7, '#050506'),
                    R(14, 3, 9, 2, '#C8BFB0')],
             top=[VENTS(1, 1, 26, 3, 'base-1', period=2), R(18, 8, 8, 2, '#2A2A2E')])
-    pack = con.part('pack', (-16.5, 2, 9))
-    pack.box((-20, 1.4, 4), (-13, 2.8, 11.6), '#2C2C30', name='pack_case', rim=False,
+    pack = con.part('pack', (-16.5, 2, 4.4))
+    pack.box((-20, 1.4, -0.6), (-13, 2.8, 7), '#2C2C30', name='pack_case', rim=False,
              top=[R(1, 1, 5, 3, '#F2F0E8'), H(1, 1, 5, '#D83A2E')], flat=('left', 'right', 'back', 'bottom'))
     printer = desk.part('printer', (16, 0, 2))
     printer.box((6, 0, -6), (26, 6, 10), light, name='printer_case',
@@ -787,8 +795,9 @@ def adam(mid):
     car = sprite(tv, 'car', ['.#.', '###', '#.#'], {'#': TMS['red']}, TMS['grey'], 11, 15, layer=3)
 
     c = m.clip('focused', 5.8)
-    c.slide(pack, 0.1, 1.3, (0, 0, 8), hold=0.5, ease_out='out_back')
-    c.pop(pack, 0.45, 0.6, (0, 7, 1), spin=(360, 0, 0))
+    # no overshoot out and straight up: any further forward and the pack would catch the keyboard's back row
+    c.slide(pack, 0.1, 1.3, (0, 0, 8), hold=0.5, ease_out='out')
+    c.pop(pack, 0.45, 0.6, (0, 7, 0), spin=(360, 0, 0))
     c.squash(con, 1.42, 0.08, 0.3)
     c.show(reading, [(1.5, 2.3)], reading.out)
     c.show(title, [(2.3, 5.3)], title.out)
@@ -969,7 +978,9 @@ def apple2(mid):
               front=[R(1, 1, 14, 5, '#29292B'), SLOT(2, 3, 10, 1), MINI(2, 1, 'DISK II', '#C8C8C4'),
                      LED(13, 1, '#5C1614')])
         drives.append(d)
-    door = drives[0].part('door', (-8.5, 9.5, 6))
+    # the door lies across the slot at rest: it turns up about its top right corner, clear of the disk, and the
+    # disk comes all the way out before it flips, clear of the door standing in front of the slot and the monitor
+    door = drives[0].part('door', (-6.5, 9.8, 6))
     door.box((-13.5, 9.2, 6), (-6.5, 9.8, 6.6), '#3A3A3C', name='door_lever', rim=False)
     in_use = parts.light(drives[0], 'in_use', (-4.5, 11, 0), (-3.5, 12, 6), '#FF3020')
     disk = floppy525(drives[0], 'disk', -10, 9.3, -1.5, standing=False)
@@ -981,7 +992,7 @@ def apple2(mid):
 
     c = m.clip('focused', 5.8)
     c.tween(door, 'rotation', 0.1, 0.18, (0, 0, -90))
-    c.slide(disk, 0.3, 1.2, (0, 0, 10), hold=0.45, ease_out='out_back')
+    c.slide(disk, 0.3, 1.2, (0, 0, 14), hold=0.45, ease_out='out_back')
     c.pop(disk, 0.62, 0.55, (0, 6, 1), spin=(360, 0, 0))
     c.tween(door, 'rotation', 1.55, 0.2, (0, 0, 90), ease='out_back')
     c.squash(drives[0], 1.6, 0.1, 0.3)

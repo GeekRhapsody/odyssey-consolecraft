@@ -1,13 +1,13 @@
-"""Checks built cards for the mistakes the inspector can't see:
+"""Checks the cards for the mistakes the launcher's model inspector can't see:
 
-- glb: each part's boxes are its node's mesh in models/systems/<id>.glb, no more and no fewer (the post-pass merges
-  a part's boxes into its node);
 - rest: each clip ends where it began (a move left undone would make the last frame jump back to rest);
-- flicker: no two boxes lie with faces in one plane, facing the same way, where they overlap (they'd z-fight).
+- flicker: no two boxes lie with faces in one plane, facing the same way, where they overlap (they'd z-fight);
+- collide: no parts pass through each other in a clip (a pad hopping into its console, a mouse into a keyboard).
 
     python tools/check.py            every card
     python tools/check.py gb ps2     those cards
 """
+import math
 import sys
 from pathlib import Path
 
@@ -15,22 +15,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 
 import systems  # noqa: E402
-from craft.model import Box, _rotate  # noqa: E402
+from craft.model import _rotate  # noqa: E402
 from craft.motion import FPS  # noqa: E402
-from craft.postpass import read_glb  # noqa: E402
 
 TOLERANCE = {'position': 0.25, 'rotation': 3.0, 'scale': 0.03}
-
-
-def check_glb(m):
-    doc, _ = read_glb((ROOT / 'models' / 'systems' / f'{m.id}.glb').read_bytes())
-    got = {}
-    for n in doc['nodes']:
-        if 'mesh' in n:
-            prims = doc['meshes'][n['mesh']]['primitives']
-            got[n.get('name')] = sum(doc['accessors'][p['attributes']['POSITION']]['count'] for p in prims) // 24
-    want = {p.name: sum(1 for c in p.children if isinstance(c, Box)) for p in m.root.parts()}
-    return [f'{k} has {v} boxes, its node {got.get(k, 0)}' for k, v in want.items() if v != got.get(k, 0)]
 
 
 def check_rest(m):
@@ -108,6 +96,140 @@ def check_flicker(m):
     return found
 
 
+# -- parts passing through each other ----------------------------------------------------------------------------------
+DEPTH = 0.3    # how far two parts may pass into each other, unseen (pixels)
+PRESS = 0.8    # how far a button goes into what it's on, by design
+RATE = 15      # moments a second to look at
+
+
+def _euler(rx, ry, rz):
+    a, b, c = (math.radians(v) for v in (rx, ry, rz))
+    ca, sa, cb, sb, cc, sc = math.cos(a), math.sin(a), math.cos(b), math.sin(b), math.cos(c), math.sin(c)
+    # Rz * Ry * Rx, as model._rot_matrix
+    return ((cc * cb, cc * sb * sa - sc * ca, cc * sb * ca + sc * sa),
+            (sc * cb, sc * sb * sa + cc * ca, sc * sb * ca - cc * sa),
+            (-sb, cb * sa, cb * ca))
+
+
+def _compose(m1, t1, m2, t2):
+    m = tuple(tuple(sum(m1[i][k] * m2[k][j] for k in range(3)) for j in range(3)) for i in range(3))
+    t = tuple(sum(m1[i][k] * t2[k] for k in range(3)) + t1[i] for i in range(3))
+    return m, t
+
+
+def _poses(model, clip, t):
+    """Each part's place at t, as (3x3 matrix, translation) taking a point relative to its pivot to the card's frame;
+    at rest if clip is None."""
+    out = {}
+    for part in model.root.parts():
+        parent = part.parent
+        pp = parent.pivot if parent else (0.0, 0.0, 0.0)
+        pos, rot, scl = ((0.0,) * 3, (0.0,) * 3, (1.0,) * 3) if clip is None else (
+            clip.value(part, 'position', t), clip.value(part, 'rotation', t), clip.value(part, 'scale', t))
+        if part.rest_scale is not None:
+            scl = tuple(part.rest_scale + c - 1 for c in scl)
+        r = _euler(*(part.rot[i] + rot[i] for i in range(3)))
+        m = tuple(tuple(r[i][j] * scl[j] for j in range(3)) for i in range(3))
+        local = (m, tuple(part.pivot[i] - pp[i] + pos[i] for i in range(3)))
+        out[part] = _compose(*out[parent], *local) if parent else local
+    return out
+
+
+def _corners(box, pose):
+    m, t = pose
+    out = []
+    for c in box.corners():
+        rel = [c[i] - box.part.pivot[i] for i in range(3)]
+        out.append(tuple(sum(m[i][k] * rel[k] for k in range(3)) + t[i] for i in range(3)))
+    return out
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _axes(a, b):
+    edges = [[tuple(c[4][i] - c[0][i] for i in range(3)), tuple(c[2][i] - c[0][i] for i in range(3)),
+              tuple(c[1][i] - c[0][i] for i in range(3))] for c in (a, b)]
+    axes = [_cross(e[i], e[j]) for e in edges for i, j in ((0, 1), (1, 2), (2, 0))]
+    return axes + [_cross(ea, eb) for ea in edges[0] for eb in edges[1]]
+
+
+def _overlap(a, b):
+    """How far two boxes (their eight corners, box.corners()'s order) overlap along the axis that parts them most, or
+    if one parts them, minus the widest gap it leaves between them."""
+    least = math.inf
+    for ax in _axes(a, b):
+        n = math.sqrt(sum(v * v for v in ax))
+        if n < 1e-9:
+            continue
+        pa = [sum(p[i] * ax[i] for i in range(3)) / n for p in a]
+        pb = [sum(p[i] * ax[i] for i in range(3)) / n for p in b]
+        least = min(least, min(max(pa), max(pb)) - max(min(pa), min(pb)))
+    return least
+
+
+def _chain(part):
+    out = []
+    while part is not None:
+        out.append(part)
+        part = part.parent
+    return out
+
+
+def _apart(a, b, moving):
+    """Whether a clip moves a's and b's parts relative to each other (a moving part between either and their common
+    ancestor)."""
+    ca, cb = _chain(a), _chain(b)
+    common = next(p for p in ca if p in cb)
+    return any(p in moving for p in ca[:ca.index(common)] + cb[:cb.index(common)])
+
+
+def _limit(a, b, touching):
+    """How far boxes of parts a and b may overlap; None if they may meet as they like (lamps; figures with figures).
+    Boxes touching at rest may press into each other (a button, a key, a lever on what it stands on); others, a pad,
+    a mouse, a cartridge, may hardly touch."""
+    kinds = {a.kind, b.kind}
+    if 'lamp' in kinds or kinds == {'figure'}:
+        return None
+    return PRESS if touching or 'button' in kinds else DEPTH
+
+
+def check_collide(m):
+    """Boxes of parts a clip moves apart, apart at rest, that overlap by more than their limit at some moment."""
+    boxes = [b for b in m.root.boxes() if not b.part.virtual and all(b.to[i] - b.frm[i] > 1e-6 for i in range(3))]
+    found = {}
+    for clip in m.clips:
+        moving = {p for p, _ in list(clip.layers) + list(clip.steps)}
+        rest = _poses(m, None, 0.0)
+        at_rest = {b: _corners(b, rest[b.part]) for b in boxes}
+        pairs = []
+        for i, a in enumerate(boxes):
+            for b in boxes[i + 1:]:
+                if a.part is b.part or not _apart(a.part, b.part, moving):
+                    continue
+                apart = _overlap(at_rest[a], at_rest[b])
+                limit = _limit(a.part, b.part, apart > -0.05)
+                if limit is not None and apart <= 1e-3:
+                    pairs.append((a, b, limit))
+        for k in range(1, round(clip.length * RATE)):
+            t = k / RATE
+            poses = _poses(m, clip, t)
+            placed = {}
+            for a, b, limit in pairs:
+                ca = placed.get(a) or placed.setdefault(a, _corners(a, poses[a.part]))
+                cb = placed.get(b) or placed.setdefault(b, _corners(b, poses[b.part]))
+                if any(max(p[i] for p in ca) < min(p[i] for p in cb) or max(p[i] for p in cb) < min(p[i] for p in ca)
+                       for i in range(3)):
+                    continue
+                d = _overlap(ca, cb)
+                key = f'{a.name} through {b.name}'
+                if d > limit + 1e-3 and d > found.get(key, (0, 0))[0]:   # at the limit is within it
+                    found[key] = (d, t)
+    return [f'{k} by {d:.2f} at {t:.2f} s' for k, (d, t) in sorted(found.items(), key=lambda kv: -kv[1][0])]
+
+
+
 def main():
     registry = systems.load_all()
     for module, error in systems.ERRORS.items():
@@ -117,7 +239,7 @@ def main():
     for mid in ids:
         m = registry[mid](mid)
         problems = []
-        for name, fn in (('glb', check_glb), ('rest', check_rest), ('flicker', check_flicker)):
+        for name, fn in (('rest', check_rest), ('flicker', check_flicker), ('collide', check_collide)):
             found = fn(m)
             if found:
                 problems.append(f'{name}: ' + '; '.join(found))

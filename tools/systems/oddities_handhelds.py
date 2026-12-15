@@ -3,10 +3,11 @@ Supervision, the WonderSwans and the Steam Deck; and devices for systems with no
 Palm OS, a dedicated LCD handheld, and phones for Android, J2ME and Symbian."""
 import math
 
-from craft import (UPRIGHT, BTN, C, DIAG, DOTS, F, GRAD, H, LABEL, LED, P, R, S, SCREEN, STRIPES, T, V, VENTS, Model,
-                   parts)
+from craft import (UPRIGHT, BTN, C, DIAG, DOTS, F, GRAD, H, LABEL, LED, P, PICTURE, R, S, SCREEN, STRIPES, T, V, VENTS,
+                   Model, parts)
 from craft.colour import shade
-from craft.paint import SCENES, Canvas
+from craft import SPRITES, font, video
+from craft.paint import MOVING, SCENES, Canvas
 from systems import card
 
 ALL = ('front', 'back', 'left', 'right', 'top', 'bottom')
@@ -109,14 +110,23 @@ def RR(x, y, w, h, c, r=1):
 
 def TURNED(x, y, w, h, scene, **kw):
     """A screen's picture drawn turned a quarter clockwise, so it reads upright once the handheld is turned a quarter
-    anticlockwise (onto its end, or a phone onto its side)."""
-    def paint(cv):
+    anticlockwise (onto its end, or a phone onto its side); it plays (craft.video), turned the same way, if its scene
+    moves."""
+    def turned(cv, X, Y, t=0.0, length=0.0):
         up = Canvas(h, w, cv.base, cv.face)
-        SCENES[scene](up, 0, 0, h, w, **kw)
-        X, Y = cv.X(x, w), cv.Y(y, h)
+        SCENES[scene](up, 0, 0, h, w, **dict(kw, t=t, length=length))
         for j in range(w):
             for i in range(h):
                 cv.put(X + w - 1 - j, Y + i, up.col(up.px[j][i]))
+
+    def painter(cv, t, length):
+        turned(cv, 0, 0, t, length)
+    painter.moves = scene in MOVING
+
+    def paint(cv):
+        X, Y = cv.X(x, w), cv.Y(y, h)
+        turned(cv, X, Y)
+        video.register(cv, X, Y, w, h, painter)
     return paint
 
 
@@ -376,7 +386,8 @@ def gamate(mid):
     ship = parts.pixels(body, 'ship', 'ship', {'#': GAMATE[0]}, -7, 23, 5.65)
 
     c = m.clip('focused', 4.4)
-    c.pop(card_, 0.1, 1.3, (0, 36, 0), spin=(360, 0, 0))
+    c.pop(card_, 0.1, 1.3, (0, 36, 0))
+    c.turn(card_, 0.1, 1.1, (360, 0, 0))   # upright again before it drops back past the contrast wheel
     c.squash(body, 1.4, 0.1, 0.4)
     c.tween(switch, 'position', 1.55, 0.12, (1.6, 0, 0))
     c.tween(switch, 'position', 4.2, 0.12, (-1.6, 0, 0))
@@ -390,6 +401,17 @@ def gamate(mid):
 
 
 # -- Hartung's Game Master -------------------------------------------------------------------------------------------
+def gm_road(x, y, w, h, t=0.0, length=0.0):
+    """The Game Master's made-up racing game: the road between its edges, its centre line rushing down while it
+    plays."""
+    s = video.loop_shift(t, length, 4, 8.0)
+    return ([R(x, y, w, h, '#B4BEB4'), V(x + 2, y, h, '#6E7672'), V(x + 11, y, h, '#6E7672')] +
+            [P(x + 6, y + j, '#8A928E') for j in range(h) if (j - 1 - s) % 4 in (0, 1)])
+
+
+gm_road.moves = True
+
+
 @card('gmaster')
 def game_master(mid):
     m = Model(mid, 'Game Master', UPRIGHT, note='the slate grey Game Master standing up, its glossy black visor sweeping '
@@ -405,8 +427,7 @@ def game_master(mid):
         DIAG(38, 31, 17, 'base-0.8')]
     _rounded(body, 'shell', -28, 28, 0, 32, -4.3, 4.3, grey, top=_rows([2, 1], [2, 1]),
              bottom=_rows([3, 1, 1], [3, 1, 1]), face=face, right=[H(0, 3, 9, 'base-1')])
-    lcd = [R(8, 3, 14, 12, '#B4BEB4'), V(10, 3, 12, '#6E7672'), V(19, 3, 12, '#6E7672'), V(14, 4, 2, '#8A928E'),
-           V(14, 8, 2, '#8A928E'), V(14, 12, 2, '#8A928E')]
+    lcd = [PICTURE(8, 3, 14, 12, gm_road)]
     body.box((-16, 4.1, 3.5), (16, 28.4, 5.1), band, name='surround',
              front=[RR(1, 0, 30, 22, silver, r=2), F(6, 1, 18, 16, orange)] + lcd +
              [T(1, 18, 'GAME', orange, tiny=True), T(14, 18, 'MASTER', orange, tiny=True)])
@@ -494,10 +515,28 @@ def gamecom(mid):
               'and back, and runs along A, B, C and D')
     silver, band, ink, button = '#C8C8C6', '#46474B', '#202020', '#46454A'
     body = m.part('body', (0, 0, 0))
-    icons = [R(20 + 6 * i, 8 + 5 * j, 3, 3, '#545A4A') for i in range(3) for j in range(2)]
     pills = [DIAG(43, 13 + k, 9, '#DCDCDA') for k in range(2)] + [DIAG(43, 17 + k, 9, '#DCDCDA') for k in range(2)]
+    taps = [(-0.25, 19.5), (-4.75, 22.5), (4.25, 16.5)]   # the stylus's taps on the screen (below)
+    tapped = ((0.85, (1, 1)), (1.25, (0, 0)), (1.65, (2, 1)))   # when, and the icon under each tap
+    paper, dots = '#9AA38C', '#545A4A'   # the LCD's two shades
+
+    def screen(x, y, w, h, t=0.0, length=0.0):
+        """The touch screen's menu: a title bar and six icons; while it plays, each icon the stylus taps lights up,
+        the game starts after the third, the menu comes back while the cartridge is out and the game again once it's
+        home, and the menu by the clip's end."""
+        if length and (1.85 <= t < 2.5 or 3.45 <= t < length - 0.2):
+            return [lambda cv: SCENES['lcd'](cv, x, y, w, h, pal=('#2E3328', dots, '#7A8470', paper), t=t,
+                                             length=length)]
+        ops = [R(x, y, w, h, paper), H(x, y, w, dots)]
+        ops += [R(x + 2 + 6 * i, y + 2 + 5 * j, 3, 3, dots) for i in range(3) for j in range(2)]
+        for at, (i, j) in tapped:
+            if length and at <= t < at + 0.25:
+                ops += [F(x + 1 + 6 * i, y + 1 + 5 * j, 5, 5, dots), R(x + 2 + 6 * i, y + 2 + 5 * j, 3, 3, paper)]
+        return ops
+    screen.moves = True
+
     face = [R(0, 21, 56, 11, band), R(40, 20, 16, 1, band), R(15, 5, 26, 15, '#A4A4A2'), H(15, 5, 26, '#8A8A88'),
-            R(18, 6, 20, 13, '#9AA38C'), H(18, 6, 20, '#545A4A')] + icons + [
+            PICTURE(18, 6, 20, 13, screen)] + [
         T('c', 0, 'GAME.COM', ink), T('c', 23, 'TIGER', silver), DOTS(4, 4, 9, 5, '#8A8A88', period=2),
         C(8.5, 14.4, 4.3, 'base-0.8'),
         C(44.4, 5, 1.6, '#9A9A98')] + pills + [H(43, 21, 3, '#8A8A8E'), H(47, 21, 3, '#8A8A8E'),
@@ -517,7 +556,6 @@ def gamecom(mid):
     cart.box((17.3, 16.6, -1.45), (30, 29.9, 1.45), '#2A2A2C', name='cart_shell',
              back=[LABEL(1, 2, 10, 9, bg='#E8E0D0', art=('#C03040', '#F0D040', '#2060A0'))],
              right=[VENTS(0, 1, 3, 11, 'base+0.8', period=2, vertical=True)])
-    taps = [(-0.25, 19.5), (-4.75, 22.5), (4.25, 16.5)]
     lamps = _tap_lamps(body, 'tap', taps, 2.8)
 
     c = m.clip('focused', 4.6)
@@ -525,7 +563,7 @@ def gamecom(mid):
     # the stylus held like a pen, its tip (its left end) on the screen: up out of the groove, three taps, home again
     c.tween(stylus, 'position', 0.25, 0.5, (5.5, 26.7, 1.6), ease='out_back')
     c.tween(stylus, 'rotation', 0.25, 0.5, (0, 0, 65), ease='out')
-    for k, (t, move) in enumerate(((0.85, None), (1.25, (-4.5, 3, 0)), (1.65, (9, -6, 0)))):
+    for k, (t, move) in enumerate(zip((at for at, _ in tapped), (None, (-4.5, 3, 0), (9, -6, 0)))):
         if move:
             c.tween(stylus, 'position', t - 0.2, 0.15, move)
         c.press(stylus, t, depth=0.55, axis=(0, 0, -1), dur=0.16)
@@ -552,10 +590,29 @@ def arduboy(mid):
     body = m.part('body', (0, 0, 0))
     screws = [C(2.6, 41.4, 1, '#AA7A26'), C(25.4, 41.4, 1, '#AA7A26'), C(2.6, 2.6, 1, '#AA7A26'),
               C(25.4, 2.6, 1, '#AA7A26')]
+    on, off = 1.15, 3.95   # the switch slides on and off (below)
+
+    def oled(x, y, w, h, t=0.0, length=0.0):
+        """The one-bit OLED: a runner's ground and two stars at rest; while it plays, dark until the switch goes on,
+        a bar dropping in as the real one's logo does as it boots, then the ground runs, the stars drift and a block
+        comes at the hero (the figure in front), who hops it; dark again when the switch goes off."""
+        lit = '#E8F0FF'
+        ops = [R(x, y, w, h, black)]
+        if length and (0.15 <= t < on or off <= t < length - 0.12):
+            return ops
+        if length and on <= t < on + 0.4:
+            return ops + [H(x + 2, y + min(3, int((t - on) * 16)), w - 4, lit)]
+        s = video.loop_shift(t, length, w, 3.0) if length else 0
+        ops += [H(x, y + h - 1, w, lit), P(x + (3 - s) % w, y + 2, lit), P(x + (12 - s) % w, y + 1, lit)]
+        if length and 1.6 <= t < 2.7:
+            bx = round(16 - 18 * (t - 1.6) / 1.1)   # under the hero as it hops (A, at 1.95)
+            ops += [P(x + bx + i, y + h - 2 - j, lit) for i in range(2) for j in range(2) if 0 <= bx + i < w]
+        return ops
+    oled.moves = True
+
     face = [R(0, 0, 28, 44, board), H(3, 30, 8, '#C8D0CE'), V(20, 28, 8, '#C8D0CE'), H(14, 38, 10, '#C8D0CE'),
-            R(5, 3, 18, 12, '#1F252B'), R(6, 5, 16, 8, black), H(6, 12, 16, '#E8F0FF'), P(9, 7, '#E8F0FF'),
-            P(18, 6, '#E8F0FF'), T(1, 16, 'ARDUBOY', gold), R(14, 33, 4, 4, '#1A1A1A'),
-            R(11, 41, 6, 3, '#9A9A9A')] + screws
+            R(5, 3, 18, 12, '#1F252B'), PICTURE(6, 5, 16, 8, oled), T(1, 16, 'ARDUBOY', gold),
+            R(14, 33, 4, 4, '#1A1A1A'), R(11, 41, 6, 3, '#9A9A9A')] + screws
     body.box((-14, 0, 0.3), (14, 44, 1.5), plate, name='plate', front=face, rim=False)
     body.box((-14, 0, -0.9), (14, 44, 0.3), board, name='board', rim=False)
     body.box((-14, 0, -1.4), (14, 44, -0.9), '#CDCECA', name='back', rim=False,
@@ -572,8 +629,8 @@ def arduboy(mid):
 
     c = m.clip('focused', 4.2)
     c.hop(body, 0.0, dur=1.05, height=10, squash=0.2, spin=(0, 360, 0))
-    c.tween(switch, 'position', 1.15, 0.12, (1.4, 0, 0))
-    c.tween(switch, 'position', 3.95, 0.12, (-1.4, 0, 0))
+    c.tween(switch, 'position', on, 0.12, (1.4, 0, 0))
+    c.tween(switch, 'position', off, 0.12, (-1.4, 0, 0))
     c.presses(keys['right'], (1.35, 1.6, 1.85, 2.1), depth=0.4, axis=(0, 0, -1), dur=0.16)
     c.path(hero, 1.35, 1.9, [(3, 0, 0), (6, 0, 0), (9, 0, 0), (5, 0, 0)])
     c.press(btn_a, 1.95, depth=0.5, axis=(0, 0, -1))
@@ -789,8 +846,22 @@ def palm(mid):
               'the screen and puts the stylus home')
     body_c, lcd, silk, ink, button = '#323136', '#9AA59A', '#8B8D88', '#4E5446', '#2C2C31'
     body = m.part('body', (0, 0, 0))
-    icons = [R(7 + 6 * i, 8 + 6 * j, 3, 3, ink) for i in range(3) for j in range(3)]
-    face = [R(4, 4, 24, 30, '#1A1C1A'), R(5, 5, 22, 20, lcd), R(5, 5, 9, 2, '#22241E')] + icons + [
+    tapped, opened, home = 2.52, 2.7, 3.9   # the stylus's tap on the middle icon (below), its page, the launcher again
+
+    def screen(x, y, w, h, t=0.0, length=0.0):
+        """The launcher: its title bar and nine icons; while it plays, the middle icon lights up as the stylus taps
+        it and opens its page, a memo's lines, and the launcher comes back before the clip ends."""
+        if length and opened <= t < home:
+            return [R(x, y, w, h, lcd), R(x, y, 14, 2, '#22241E')] + [H(x + 1, y + 4 + 2 * k, w - 3 - (k * 5) % 7, ink)
+                                                                     for k in range(7)]
+        ops = [R(x, y, w, h, lcd), R(x, y, 9, 2, '#22241E')]
+        ops += [R(x + 2 + 6 * i, y + 3 + 6 * j, 3, 3, ink) for i in range(3) for j in range(3)]
+        if length and tapped <= t < opened:
+            ops += [F(x + 7, y + 8, 5, 5, ink), R(x + 8, y + 9, 3, 3, lcd)]
+        return ops
+    screen.moves = True
+
+    face = [R(4, 4, 24, 30, '#1A1C1A'), PICTURE(5, 5, 22, 20, screen),
         F(9, 26, 14, 7, silk), V(16, 27, 5, silk), C(6.5, 27.5, 1, silk), C(6.5, 31.5, 1, silk), C(25.5, 27.5, 1, silk),
         C(25.5, 31.5, 1, silk), BTN(9, 37, button, 4), BTN(19, 37, button, 4), R(14, 37, 4, 1, '#4A4A52'),
         R(14, 39, 4, 1, '#4A4A52'), P(11, 38, '#9A9A9A'), P(21, 38, '#9A9A9A'), R(0, 42, 32, 4, '#201D1B'),
@@ -819,7 +890,7 @@ def palm(mid):
     c.path(stylus, 1.5, 0.75, [(-1.5, 1, 0), (1, 2.5, 0), (2, -0.5, 0), (0.5, 1.5, 0)])
     c.tween(stylus, 'position', 2.3, 0.15, (-2, 13, 0))
     c.press(stylus, 2.5, depth=0.12, axis=(0, 0, -1), dur=0.15)
-    c.show(tap, [(2.52, 2.7)], tap.out)
+    c.show(tap, [(tapped, opened)], tap.out)
     c.tween(stylus, 'position', 2.7, 0.15, (2, -13, 0))
     for k, (t, dur, move, turn, ease) in enumerate(reversed(moves)):
         start = 2.9 + 0.5 * k
@@ -914,9 +985,25 @@ def j2me(mid):
     body = m.part('body', (0, 0, 0))
     _rounded(body, 'shell', -10, 10, 0, 46, -4.5, 4.5, shell, top=_rows([3, 2, 1], [3, 2, 1]),
              bottom=_rows([2, 1], [2, 1]), right=[H(0, 2, 9, 'base-1')])
-    screen = [GRAD(2, 10, 12, 12, '#2A60C0', '#80C0F0', 4), T('c', 13, '12', '#FFFFFF'), H(5, 19, 6, '#E8F0F8'),
-              V(3, 11, 2, '#FFFFFF'), V(4, 12, 1, '#FFFFFF'), R(12, 11, 1, 2, '#FFFFFF')]
-    face = [R(6, 2, 4, 1, '#3A3630'), R(1, 9, 14, 13, '#100C10')] + screen + [
+    answered, playing, home = 1.05, 1.3, 3.1   # the call key, the game, the navi key (below)
+
+    def screen(x, y, w, h, t=0.0, length=0.0):
+        """The phone's screen: its home screen with the time at rest; while it plays, a call coming in as it rings,
+        then a snake game's field while 2, 4, 6 and 8 steer the snake (the figure in front), and home again from the
+        navi key."""
+        if length and t < answered:
+            ring = [] if video.blink(t, length, 0.3) else [V(x + 1, y + 2, 3, '#80E0A0'),
+                                                           V(x + 10, y + 2, 3, '#80E0A0')]
+            return [R(x, y, w, h, '#14284A'), R(x + 4, y + 2, 4, 1, '#FFFFFF'), R(x + 3, y + 3, 2, 2, '#FFFFFF'),
+                    R(x + 7, y + 3, 2, 2, '#FFFFFF'), R(x + 3, y + 8, 6, 2, '#2E8B57')] + ring
+        if length and playing <= t < home:
+            return [R(x, y, w, h, '#A8C070'), F(x, y, w, h, '#2A3A10'), P(x + 9, y + 3, '#2A3A10')]
+        return [GRAD(x, y, w, h, '#2A60C0', '#80C0F0', 4), T(x + 2, y + 3, '12', '#FFFFFF'),
+                H(x + 3, y + 9, 6, '#E8F0F8'), V(x + 1, y + 1, 2, '#FFFFFF'), V(x + 2, y + 2, 1, '#FFFFFF'),
+                R(x + 10, y + 1, 1, 2, '#FFFFFF')]
+    screen.moves = True
+
+    face = [R(6, 2, 4, 1, '#3A3630'), R(1, 9, 14, 13, '#100C10'), PICTURE(2, 10, 12, 12, screen)] + [
         R(1, 24, 4, 2, key), R(11, 24, 4, 2, key), R(1, 26, 4, 2, '#2E8B57'), R(11, 26, 4, 2, '#C0282D'),
         F(5, 29, 6, 11, '#ECE8E0')]
     _rounded(body, 'plate', -8, 8, 1.5, 45.5, 3.9, 4.86, plate, top=_rows([3, 2, 1], [3, 2, 1]),
@@ -936,10 +1023,10 @@ def j2me(mid):
         _buzz(c, body, t, 0.4)
         c.path(body, t, 0.42, [((1.4 if k == 0 else -1.4), 0.5, 0)])
         c.show(glow, [(t, t + 0.4)], glow.out)
-    c.press(call, 1.05, depth=0.3, axis=(0, 0, -1))
+    c.press(call, answered, depth=0.3, axis=(0, 0, -1))
     for t, n in ((1.4, '6'), (1.65, '6'), (1.9, '2'), (2.15, '4'), (2.4, '4'), (2.65, '8'), (2.9, '5')):
         c.press(keys[n], t, depth=0.3, axis=(0, 0, -1), dur=0.15)
-    c.press(navi, 3.1, depth=0.3, axis=(0, 0, -1))
+    c.press(navi, home, depth=0.3, axis=(0, 0, -1))
     c.path(snake, 1.4, 1.6, [(2, 0, 0), (4, 0, 0), (4, 2, 0), (2, 2, 0), (0, 2, 0)])
     c.hop(body, 3.4, dur=0.6, height=3, squash=0.15, lean=(0, 0, 8))
     return m
@@ -958,27 +1045,44 @@ def symbian(mid):
     keys = _keypad(phone, [-6.3, 0, 6.3], [11.9, 9.1, 6.4, 3.6], (5.8, 2.4), 0, 0.3, key, ink,
                    pressable=('2', '5', '8'))
     face = phone.part('face', (0, 0, 2.7))
-    screen = [GRAD(3, 6, 18, 25, '#1A7A9A', '#60C0A0', 5), T('c', 9, '12', '#FFFFFF'), H(7, 15, 10, '#E0F0F0'),
-              R(4, 26, 3, 3, '#F0F0F0'), R(10, 26, 3, 3, '#F0D040'), R(16, 26, 3, 3, '#F06040')]
+    dialled = ((0.75, '2'), (0.95, '5'), (1.15, '8'), (1.35, '5'))   # the keys pressed (below)
+    shut, player, done = 1.6, 2.3, 3.6   # the keypad slid away, the media keys out, and away again
+
+    def screen(x, y, w, h, t=0.0, length=0.0):
+        """The phone's home screen: the time and three apps at rest; while it plays, the dialler filling with the
+        keys pressed while the keypad is out, then a music player as the media keys come out and a note pops out."""
+        if length and dialled[0][0] <= t < shut:
+            number = ''.join(n for at, n in dialled if t >= at)
+            return [R(x, y, w, h, '#101418'), T(x + (w - font.measure(number)) // 2, y + 8, number, '#FFFFFF'),
+                    R(x + 2, y + h - 5, w - 4, 3, '#1A9A6A')]
+        if length and player <= t < done:
+            played = round((w - 4) * (t - player) / (done - player))
+            return [R(x, y, w, h, '#2A1A3A'), S(x + 7, y + 6, SPRITES['note'], {'#': '#F0D040'}),
+                    H(x + 2, y + 16, w - 4, '#5A4A6A'), H(x + 2, y + 16, played, '#F0D040')]
+        return [GRAD(x, y, w, h, '#1A7A9A', '#60C0A0', 5), T(x + 5, y + 3, '12', '#FFFFFF'),
+                H(x + 4, y + 9, 10, '#E0F0F0'), R(x + 1, y + 20, 3, 3, '#F0F0F0'), R(x + 7, y + 20, 3, 3, '#F0D040'),
+                R(x + 13, y + 20, 3, 3, '#F06040')]
+    screen.moves = True
+
     look = [RR(1, 1, 22, 44, silver, r=2), R(10, 2, 4, 1, '#3A3A3A'), C(18.5, 2.5, 1, '#202020'),
-            R(2, 5, 20, 27, '#0C0B0A')] + screen + [
+            R(2, 5, 20, 27, '#0C0B0A'), PICTURE(3, 6, 18, 25, screen)] + [
         C(12, 39.5, 4, '#A8A49A'), C(12, 39.5, 2.2, silver), R(2, 34, 4, 1, '#8A8680'), R(18, 34, 4, 1, '#8A8680'),
         R(2, 37, 3, 2, '#1A9A6A'), R(19, 37, 3, 2, '#C0392B'), R(2, 41, 3, 1, '#8A8680'), R(19, 41, 3, 1, '#8A8680')]
     _rounded(face, 'face', -12, 12, 0, 46, 0.4, 5, plum, top=_rows([2, 1], [2, 1]), bottom=_rows([2, 1], [2, 1]),
              face=look, right=[H(0, 2, 5, 'base-1')])
-    note = parts.pixels(phone, 'note', 'note', {'#': '#F0F0F0'}, -2, 44, 0.02, depth=0.3)
+    note = parts.item(phone, 'note', 'note', {'#': '#F0F0F0'}, 0.5, 40, -2.5)
 
     c = m.clip('focused', 4.8)
     c.tween(face, 'position', 0.1, 0.35, (0, 13.5, 0), ease='out_back')
     c.squash(phone, 0.45, 0.06, 0.25)
-    for t, n in ((0.75, '2'), (0.95, '5'), (1.15, '8'), (1.35, '5')):
+    for t, n in dialled:
         c.press(keys[n], t, depth=0.25, axis=(0, 0, -1), dur=0.15)
-    c.tween(face, 'position', 1.6, 0.3, (0, -13.5, 0), ease='in')
+    c.tween(face, 'position', shut, 0.3, (0, -13.5, 0), ease='in')
     c.squash(phone, 1.9, 0.08, 0.3)
     # the other way: the back half rises behind the face (which stays on the table), showing the media keys
     c.tween(phone, 'position', 2.2, 0.35, (0, 5.6, 0), ease='out_back')
     c.tween(face, 'position', 2.2, 0.35, (0, -5.6, 0), ease='out_back')
-    c.pop(note, 2.6, 0.9, (0, 10, 2), spin=(0, 360, 0))
+    c.pop_out(note, 2.6, 0.9, (0, 9, 4.6))
     c.tween(phone, 'position', 3.6, 0.3, (0, -5.6, 0))
     c.tween(face, 'position', 3.6, 0.3, (0, 5.6, 0))
     c.squash(phone, 3.9, 0.08, 0.3)
@@ -1015,7 +1119,8 @@ def android(mid):
     def turn(t, up):
         k = 1 if up else -1
         c.tween(phone, 'rotation', t, 0.5, (0, 0, 90 * k), ease='out')
-        c.tween(phone, 'position', t, 0.5, (0, -12.5 * k, 0), ease='out')
+        # on its side, held a little above the stand: tilted to steer, its lower end would dip into the base
+        c.tween(phone, 'position', t, 0.5, (0, -10 * k, 0), ease='out')
         c.curve(phone, 'position', t, 0.5, lambda u: (0, 7 * math.sin(math.pi * (1 - (1 - u) ** 3)), 0))
 
     c = m.clip('focused', 4.8)

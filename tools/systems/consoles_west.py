@@ -2,7 +2,8 @@
 Intellivision, the Odyssey², the Channel F and the GX4000."""
 import math
 
-from craft import TABLE, DESK, BTN, C, DIAG, DOTS, F, H, LABEL, P, R, SLOT, T, V, VENTS, WOOD, Model, parts
+from craft import (TABLE, DESK, BTN, C, DIAG, DOTS, F, H, LABEL, P, PICTURE, R, SLOT, T, V, VENTS, WOOD, Model, parts,
+                   video)
 from systems import card
 
 SIDES = ('front', 'back', 'left', 'right')
@@ -64,7 +65,7 @@ def threedo(mid):
     round_slab(pad, 'lobe_l', -21, 0, 17, 5, 2.4, grey, top=[C(3.5, 3.5, 3.4, '#3E3E46')])
     round_slab(pad, 'lobe_r', -7, 0, 17, 5, 2.4, grey)
     pad.box((-21, 0.03, 13), (-7, 2.2, 18), grey, name='pad_bar',
-            top=[R(4, 2, 2, 1, '#5A5A62'), R(8, 2, 2, 1, '#5A5A62'), T('c', 4, 'PANASONIC', '#55555E', tiny=True)])
+            top=[R(4, 2, 2, 1, '#5A5A62'), R(8, 2, 2, 1, '#5A5A62')])
     dpad = parts.cross(pad, 'dpad', -21, 2.44, 17, size=5, h=0.5, colour='#8E8E96')
     keys = [parts.button(pad, k, (x - 1, 2.44, z - 1), (x + 1, 3, z + 1), '#9A9AA2', top=[BTN(0, 0, 'base', 2)])
             for k, (x, z) in (('a', (-9.5, 19)), ('b', (-7, 17)), ('c', (-4.5, 15)))]
@@ -108,16 +109,18 @@ def cdi(mid):
     shown = [reading(body, f'reading_{k}', (3, 2, 0), (19, 7, 0), text, '#FF6A40', '#24090A', inset=0.02 * k)
              for k, text in enumerate(('CD-I', '01', '02'))]
 
-    # the gamepad: a bar with a round grip at each end, the thumbpad on the left, buttons 1 and 2 on the right
-    pad = m.part('pad', (-8, 0, 16))
+    # the gamepad: a bar with a round grip at each end, the thumbpad on the left, buttons 1 and 2 on the right; far
+    # enough in front for the tray to slide out clear of it
+    pad = m.part('pad', (-7, 0, 18))
     dark = '#5E5F66'
-    round_slab(pad, 'grip_l', -15, 0, 17, 4.5, 2.4, dark, top=[C(3, 3, 2.9, '#46474E')])
-    round_slab(pad, 'grip_r', -1, 0, 17, 4.5, 2.4, dark)
-    pad.box((-15, 0.03, 13), (-1, 2.2, 17), dark, name='pad_bar', top=[T('c', 1, 'CD-I', '#7A7B84')])
-    thumb = round_slab(pad.part('thumbpad', (-15, 2.44, 17)), 'thumbpad', -15, 2.44, 17, 2.4, 0.6, '#3A3B42',
+    round_slab(pad, 'grip_l', -14, 0, 19, 4.5, 2.4, dark, top=[C(3, 3, 2.9, '#46474E')])
+    round_slab(pad, 'grip_r', 0, 0, 19, 4.5, 2.4, dark)
+    pad.box((-14, 0.03, 15), (0, 2.2, 19), dark, name='pad_bar', top=[T('c', 1, 'CDI', '#7A7B84')])
+    thumb = round_slab(pad.part('thumbpad', (-14, 2.44, 19)), 'thumbpad', -14, 2.44, 19, 2.4, 0.6, '#3A3B42',
                        top=[C(1.5, 1.5, 0.8, '#6A6B74')])
-    one = parts.button(pad, 'b1', (-4, 2.44, 17), (-2, 3, 19), '#3A3B42', top=[BTN(0, 0, 'base', 2)])
-    two = parts.button(pad, 'b2', (-1.5, 2.44, 15), (0.5, 3, 17), '#3A3B42', top=[BTN(0, 0, 'base', 2)])
+    thumb.kind = 'button'   # rocked into its grip, as a D-pad is (check.py lets it go a little way)
+    one = parts.button(pad, 'b1', (-3, 2.44, 19), (-1, 3, 21), '#3A3B42', top=[BTN(0, 0, 'base', 2)])
+    two = parts.button(pad, 'b2', (-0.5, 2.44, 17), (1.5, 3, 19), '#3A3B42', top=[BTN(0, 0, 'base', 2)])
 
     c = m.clip('focused', 5.2)
     c.press(eject, 0.1, depth=0.4, axis=(0, 0, -1))
@@ -148,7 +151,8 @@ def cd32(mid):
     body.box((-25, 0, 0), (25, 4, 3), charcoal, name='front',
              front=[P(36, 1, '#3A1410'), P(38, 1, '#3A2A10'), R(41, 2, 5, 1, '#2A2B30'), P(43, 2, '#9A9AA2'),
                     C(48, 1.5, 0.9, '#121216')])
-    lid = body.part('lid', (-12, 6.02, -24.5))
+    # hinged along its top's back edge: opened this wide about its bottom edge, its back would swing down into the case
+    lid = body.part('lid', (-12, 7.52, -24.5))
     round_slab(lid, 'lid_disc', -12, 6.02, -13, 11.5, 1.5, '#34353B',
                top=[C(8.5, 8.5, 8.2, '#18181C'), R(0, 0, 17, 8, 'base'), T('c', 2, '32', '#C8C8CE'), H(3, 9, 4, '#3C3C46')])
     cd = parts.disc(body, 'cd', -12, 4.6, -13, r=8.5, colour='#C6CEDA', label=('#1E5A9A', '#F0F0F0'))
@@ -255,12 +259,22 @@ def vectrex(mid):
     cab.box((-14, 0, -27), (14, 9, -5), black, name='base',
             front=[VENTS(3, 2, 14, 6, '#0C0C10', period=2), C(21, 6, 1.2, '#3A3A42'), C(25, 6, 1.2, '#3A3A42'),
                    R(20, 2, 3, 2, '#0C0C10')])
-    sky = [R(4, 6, 22, 26, '#04050A')]
-    sky += [P(x, y, '#7080A8') for x, y in ((7, 9), (12, 8), (20, 10), (24, 14), (6, 16), (16, 13), (9, 21), (22, 20))]
-    sky += [DIAG(4, 31, 3, line), DIAG(7, 29, 3, line, rising=False), DIAG(10, 31, 4, line),
-            DIAG(14, 28, 4, line, rising=False), DIAG(18, 31, 3, line), DIAG(21, 29, 3, line, rising=False),
-            DIAG(24, 31, 2, line)]
-    cab.box((-15, 9, -28), (15, 44, -4), black, name='tube', front=sky, right=[H(4, 3, 18, 'base+0.6')])
+    def sky(x, y, w, h, t=0.0, length=0.0):
+        """The tube's picture: a starfield over a range of vector mountains; while it plays, the stars drift by and
+        twinkle."""
+        s = video.loop_shift(t, length, w, 2.0)
+        bright = not video.blink(t, length, 0.7)
+        ops = [R(x, y, w, h, '#04050A')]
+        for k, (sx, sy) in enumerate(((3, 3), (8, 2), (16, 4), (20, 8), (2, 10), (12, 7), (5, 15), (18, 14))):
+            ops.append(P(x + (sx - s) % w, y + sy, line if bright and k % 3 == 0 else '#7080A8'))
+        return ops + [DIAG(x, y + 25, 3, line), DIAG(x + 3, y + 23, 3, line, rising=False),
+                      DIAG(x + 6, y + 25, 4, line), DIAG(x + 10, y + 22, 4, line, rising=False),
+                      DIAG(x + 14, y + 25, 3, line), DIAG(x + 17, y + 23, 3, line, rising=False),
+                      DIAG(x + 20, y + 25, 2, line)]
+    sky.moves = True
+
+    cab.box((-15, 9, -28), (15, 44, -4), black, name='tube', front=[PICTURE(4, 6, 22, 26, sky)],
+            right=[H(4, 3, 18, 'base+0.6')])
     cab.box((-15, 38, -4), (15, 44, 0), black, name='hood_top',
             front=[T('c', 1, 'VECTREX', '#C8C8D0'), H(1, 4, 28, '#6A6A74')])
     cab.box((-15, 9, -4), (15, 12, 0), black, name='hood_bottom')
@@ -411,7 +425,8 @@ def intellivision(mid):
     c.tween(power, 'position', 2.1, 0.15, (0, 0, 1.5))
     c.tween(power, 'position', 4.75, 0.15, (0, 0, -1.5))
     c.slide(pad_r, 2.25, 2.3, (0, 8, 7), hold=1.1)
-    c.swing(pad_r, 2.25, 2.3, (50, 0, 0), hold=1.1)
+    # it tips only once it's lifted clear of the dock, and is level again before it drops back in
+    c.swing(pad_r, 2.4, 2.0, (50, 0, 0), hold=1.1)
     c.wiggle(pad_r.disc, 2.85, 1.1, amp=(14, 0, 14), cycles=3)
     c.squash(pad_r, 4.55, 0.15, 0.35)
     c.wiggle(pad_l, 4.6, 0.35, amp=(0, 0, 4), cycles=2)
@@ -513,7 +528,9 @@ def channelf(mid):
     c.press(reset, 2.7, depth=0.4)
     c.press(one, 2.95, depth=0.4)
     c.curve(ctrl1.knob, 'rotation', 3.15, 1.1, lambda u: (45 * math.sin(4 * math.pi * u) * math.sin(math.pi * u), 0, 0))
-    c.curve(ctrl1.knob, 'position', 3.15, 1.1, lambda u: (-1.2 * math.sin(6 * math.pi * u) * math.sin(math.pi * u), 0, 0))
+    # plunged no further than its neck can take
+    c.curve(ctrl1.knob, 'position', 3.15, 1.1,
+            lambda u: (-0.8 * math.sin(6 * math.pi * u) * math.sin(math.pi * u), 0, 0))
     c.curve(ctrl2.knob, 'rotation', 3.5, 0.6, lambda u: (-30 * math.sin(2 * math.pi * u), 0, 0))
     c.wiggle(ctrl2, 3.5, 0.6, amp=(0, 6, 0), cycles=1.5)
     c.hop(ctrl1, 4.3, dur=0.6, height=3, squash=0.18, lean=(0, 0, -8))

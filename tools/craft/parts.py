@@ -18,7 +18,17 @@ def pixels(parent, name, rows, pal, x0, ytop, z0, depth=0.3, pivot=None, facing=
                 continue
             part.box((x0 + i, ytop - j - 1, z0), (x0 + i + 1, ytop - j, z0 + depth), pal[ch], rim=False,
                      flat=('front', 'back', 'left', 'right', 'top', 'bottom'), name=f'{part.name}_{i}_{j}')
+    part.kind = 'figure'   # figures meet on a screen (check.py lets them)
     return part
+
+
+def item(parent, name, sprite, pal, x, y, z, depth=0.6):
+    """Something that pops out of the card in a clip (Clip.pop_out): a figure of one box a pixel (paint.SPRITES[sprite],
+    or rows, looked up in pal), its middle at (x, y, z) at rest, which must be inside the card: it's too small to see
+    there, but it still counts towards the card's size."""
+    rows = SPRITES[sprite] if isinstance(sprite, str) else sprite
+    w, h = max(len(r) for r in rows), len(rows)
+    return pixels(parent, name, rows, pal, x - w / 2, y + h / 2, z - depth / 2, depth=depth, pivot=(x, y, z))
 
 
 def light(parent, name, frm, to, colour, face='front', inset=0.4):
@@ -41,6 +51,7 @@ def light(parent, name, frm, to, colour, face='front', inset=0.4):
     out = [0, 0, 0]
     out[axis] = sign * (inset + 0.06)
     part.out = tuple(out)
+    part.kind = 'lamp'   # it rises out of the surface it's sunk under (check.py lets it)
     return part
 
 
@@ -184,6 +195,7 @@ def button(parent, name, frm, to, colour, top=None, front=None, rim=False, pivot
     if front:
         faces['front'] = front
     part.box(frm, to, colour, rim=rim, name=f'{name}_cap', **faces)
+    part.kind = 'button'   # pressed into what it's on (check.py lets it go a little way)
     return part
 
 
@@ -201,6 +213,7 @@ def cross(parent, name, cx, y, cz, size=5, arm=None, h=0.8, colour='#2A2A30', fl
         part.box((cx - s, y - a, cz), (cx + s, y + a, cz + h), colour, rim=False, name=f'{name}_h')
         part.box((cx - a, y + a, cz), (cx + a, y + s, cz + h), colour, rim=False, name=f'{name}_u')
         part.box((cx - a, y - s, cz), (cx + a, y - a, cz + h), colour, rim=False, name=f'{name}_d')
+    part.kind = 'button'   # pressed and rocked into what it's on (check.py lets it go a little way)
     return part
 
 
@@ -210,6 +223,7 @@ def stick(parent, name, cx, y, cz, colour='#2A2A30', cap='#3A3A42', w=2, h=1.6):
     part.box((cx - w / 4, y, cz - w / 4), (cx + w / 4, y + h * 0.6, cz + w / 4), colour, rim=False, name=f'{name}_post')
     part.box((cx - w / 2, y + h * 0.6, cz - w / 2), (cx + w / 2, y + h, cz + w / 2), cap, rim=False, name=f'{name}_cap',
              top=[R(0, 0, 1, 1, 'base+1.5')])
+    part.kind = 'button'   # tipped, its foot dipping into what it's on (check.py lets it go a little way)
     return part
 
 

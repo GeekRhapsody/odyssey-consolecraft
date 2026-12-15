@@ -1,7 +1,8 @@
-# ConsoleCraft: every system's console made of blocks in Blockbench, its faces painted in pixel art, playing a
-# clip of its own while it's focused. Written by tools/build.py (edit the look there, and the cards in tools/systems/):
-# each card's Blockbench project is blockbench/<id>.bbmodel, exported to models/systems/<id>.glb. Everything this
-# theme leaves out (the games' boxes, the systems' colours) is Memory Card's, the launcher's base theme.
+# ConsoleCraft: every system's console made of blocks in Blockbench's style, its faces painted in pixel art, playing
+# a clip of its own while it's focused, its screen playing too. Written by tools/build.py (edit the look there, and
+# the cards in tools/systems/): each card is models/systems/<id>.glb, and a card whose screen plays has its video in
+# videos/<id>.mp4. Everything this theme leaves out (the games' boxes, the systems' colours) is Memory Card's, the
+# launcher's base theme.
 format = 1
 name = "ConsoleCraft"
 author = "Claudio Filipe"
@@ -32,16 +33,18 @@ direction = [0.0, 0.9, -0.4]
 colour = "#FF9A6A"
 energy = 0.2
 
-[ui.menu]                          # dark grey menus, warm white text, a lamp-yellow focus
+[ui.menu]                          # dark grey menus, warm white text, a lamp-yellow focus, in a blocky pixel face
 background = "#1D1D20"
 text = "#F2EEE6"
 accent = "#FFC94A"
+font = "fonts/PixelifySans-SemiBold.ttf"   # Pixelify Sans, SIL Open Font License 1.1 (fonts/OFL.txt)
 
 [systems.3do]
 model = "models/systems/3do.glb"   # a Panasonic FZ-1 and its controller; its focused clip presses POWER and lights READY, slides the tray out, bounces the CD off it in a spin and takes it back in while ACCESS flickers, then plays on the D-pad, A, B and C
 
 [systems.adam]
 model = "models/systems/adam.glb"   # the ADAM: its memory console, keyboard and SmartWriter printer, with a woodgrain television; its focused clip pops the data pack out of drive 1 in a flip and back, goes from SmartWriter to the game, and prints a page that rises out of the printer
+video = "videos/adam.mp4"
 
 [systems.ags]
 model = "models/systems/ags.glb"   # a tall royal-blue mug of tea, steam curling up from it; its focused clip sends the steam up in puffs, then hops the mug round in a spin and lands it with a squash
@@ -51,33 +54,41 @@ model = "models/systems/all_games.glb"   # an untidy pile of made-up games' boxe
 
 [systems.amiga]
 model = "models/systems/amiga.glb"   # an Amiga 500 in front of its 1084S monitor, Workbench on its screen; its focused clip spits a floppy out of the drive in its side, flips it and takes it back, flickers the drive light, flies a ship over a made-up game and hops for joy before Workbench comes back
+video = "videos/amiga.mp4"
 
 [systems.amigacd32]
 model = "models/systems/amigacd32.glb"   # the charcoal Amiga CD32 and its pad; its focused clip lights the power, swings the lid wide, sends the CD up in a spin and down into the well, shuts the lid with a bump, flickers the CD light and runs over the pad's coloured buttons as it tilts
 
 [systems.amstradcpc]
 model = "models/systems/amstradcpc.glb"   # a CPC 464, its datacorder in its right end and its colourful keys, in front of its CTM644 monitor; its focused clip ejects the cassette in a roll and back, types RUN", presses PLAY and draws the loading screen a line at a time down each block of lines
+video = "videos/amstradcpc.mp4"
 
 [systems.android]
 model = "models/systems/android.glb"   # an unbranded modern smartphone leaning on a desk stand, its lock screen showing the time; its focused clip buzzes it with a notification, turns it landscape for a kart racer, tilting it to steer as the kart weaves, and turns it back upright
+video = "videos/android.mp4"
 
 [systems.apple2]
 model = "models/systems/apple2.glb"   # an Apple IIe, two Disk II drives on its lid and a green-screen Monitor II on them; its focused clip opens drive 1, flips a floppy out and back, shuts it, lights IN USE while the title comes in hi-res line order, and resets with Control and RESET
+video = "videos/apple2.mp4"
 
 [systems.apple2gs]
 model = "models/systems/apple2gs.glb"   # the platinum IIGS with its AppleColor RGB monitor on it, its 3.5 drive beside it and its keyboard and mouse in front; its focused clip twirls a disk out of the drive and back in, boots in bands of colour to a made-up game whose balloon drifts as the keys ripple, and hops before the desktop comes back
+video = "videos/apple2gs.mp4"
 
 [systems.arcade]
 model = "models/systems/arcade.glb"   # a classic 1980s upright, red with a yellow lightning bolt down its sides, ARCADE lit on its marquee, a made-up maze game on its screen; its focused clip flips a coin into the door, presses START, and steers the runner round the maze, the stick following each turn, then flickers the marquee
+video = "videos/arcade.mp4"
 
 [systems.arcadia]
 model = "models/systems/arcadia.glb"   # the Arcadia 2001 on its walnut plinth, a controller lying in each bay and a cartridge standing in its slot; its focused clip hops the two controllers out of their bays in turn, one rolling over, flips the cartridge out and back in, lights POWER ON and stirs the joysticks
 
 [systems.archimedes]
 model = "models/systems/archimedes.glb"   # a BBC A3000 with its red function keys, its three-button mouse at its side and an Acorn colour monitor behind it showing RISC OS's icon bar; its focused clip clicks the floppy on the icon bar, opens its filer and runs a game, ripples the red keys while a ship flies, brings up the menu with the middle button and quits
+video = "videos/archimedes.mp4"
 
 [systems.arduboy]
 model = "models/systems/arduboy.glb"   # the credit-card-sized Arduboy standing up, its clear plate over the white board, the OLED, the black D-pad keys and the red A and B; its focused clip flips it over like a coin, slides it on, and runs a white figure along the OLED with the D-pad, jumping it with A
+video = "videos/arduboy.mp4"
 
 [systems.astrocade]
 model = "models/systems/astrocade.glb"   # the Bally Astrocade, its walnut sides, its calculator keypad and its smoked storage bin, a Videocade in its well and the pistol-grip controller beside it; its focused clip twirls the grip's knob and pulls its trigger with a kick, presses EJECT so the Videocade springs out in a flip and drops back, and plays the knob like a paddle
@@ -93,6 +104,7 @@ model = "models/systems/atari7800.glb"   # the ProSystem, a cartridge in its slo
 
 [systems.atari800]
 model = "models/systems/atari800.glb"   # the beige Atari 800 with a CX40 joystick, in front of a woodgrain television; its focused clip lifts the lid, flips a cartridge up out of the left slot and back, shuts the lid, presses START and plays the game on the joystick
+video = "videos/atari800.mp4"
 
 [systems.atarijaguar]
 model = "models/systems/atarijaguar.glb"   # the black Jaguar, a cartridge in its slot, its controller in front; its focused clip switches on with a shiver of the cartridge, plays on the pad, then pounces at the controller, which leaps out of the way, and both walk back
@@ -102,21 +114,27 @@ model = "models/systems/atarijaguarcd.glb"   # the Jaguar CD sitting on the Jagu
 
 [systems.atarilynx]
 model = "models/systems/atarilynx.glb"   # a Lynx II standing up, a made-up game on its screen; its focused clip pops the game card up out of its slot and back, switches on, hops the figure on the screen, then FLIP turns the Lynx upside down round its picture, which stays upright, plays the other buttons and turns it back
+video = "videos/atarilynx.mp4"
 
 [systems.atarist]
 model = "models/systems/atarist.glb"   # a 520STFM in front of its SC1224, GEM's green desktop on it, its mouse at its side; its focused clip pushes a floppy into the drive, glides the mouse to open the floppy's window and run a game, flickers the drive light and clicks a figure into hops before the desktop comes back
+video = "videos/atarist.mp4"
 
 [systems.atarixe]
 model = "models/systems/atarixe.glb"   # the XE Game System, its keyboard in front and a beige CX40 beside it, in front of a woodgrain television; its focused clip flips the cartridge up and back into its slot, presses POWER and START and plays the game on the joystick
+video = "videos/atarixe.mp4"
 
 [systems.atomiswave]
 model = "models/systems/atomiswave.glb"   # Sammy's Atomiswave cabinet, white with a green and black band and flames down its side, ATOMISWAVE lit on the marquee in its bulging hood, a made-up basketball game on its screen; its focused clip bounces the ball and shoots it through the hoop, the marquee flickering for the score, then presses START and rolls the stick
+video = "videos/atomiswave.mp4"
 
 [systems.bbcmicro]
 model = "models/systems/bbcmicro.glb"   # a Model B, a twin disk drive on its back half and a Microvitec Cub on the drive; its focused clip slides a floppy out of drive 0, flips it and pushes it home, turns the latch, boots with SHIFT and BREAK while the drive's light flickers to a teletext title, and plays
+video = "videos/bbcmicro.mp4"
 
 [systems.c64]
 model = "models/systems/c64.glb"   # the breadbin in front of its 1702 monitor, a 1541 drive beside it; its focused clip slides a floppy out of the drive, flips it and pushes it home, types LOAD"*",8,1 while the drive rattles and blinks through SEARCHING and LOADING, and flies a ship over the game's sunset
+video = "videos/c64.mp4"
 
 [systems.cdimono1]
 model = "models/systems/cdimono1.glb"   # a Philips CD-i 220 and its gamepad; its focused clip presses OPEN, slides the tray out and tosses the disc up rolling over, takes it in, and the display lights CD-I and then the tracks while the thumbpad and buttons 1 and 2 are played
@@ -132,42 +150,52 @@ model = "models/systems/channelf.glb"   # the first Fairchild Channel F in walnu
 
 [systems.coco]
 model = "models/systems/coco.glb"   # the grey TRS-80 Color Computer, its Program Pak in its side, in front of a woodgrain television; its focused clip pulls the Pak out, gives it a twirl and pushes it home, goes from Extended Color BASIC to the game, and bounces a ball on the arrows
+video = "videos/coco.mp4"
 
 [systems.colecovision]
 model = "models/systems/colecovision.glb"   # the black ColecoVision, one controller in its bay and the other in front; its focused clip pushes the cartridge home, slides the power switch ON, sends the docked controller leaping out of its bay in a spin and back, circles the other one's knob and taps its keys, then presses RESET
 
 [systems.consolearcade]
 model = "models/systems/consolearcade.glb"   # a tall black twin-monitor cabinet, CONSOLE ARCADE lit on its marquee, a game menu on its small upper monitor and a made-up platformer on the main one; its focused clip steps the menu cursor down to a game and flashes it, presses START, and hops the hero along the platforms
+video = "videos/consolearcade.mp4"
 
 [systems.cps]
 model = "models/systems/cps.glb"   # Capcom's BGS-25, white over a blue base with CAPCOM up its side, CPS lit on the POP sign between its two Q-Sound speakers, a made-up ninja game on its screen; its focused clip pumps the speakers to the beat and wobbles the sign, presses START, and leaps the ninja from roof to roof and back
+video = "videos/cps.mp4"
 
 [systems.cps1]
 model = "models/systems/cps1.glb"   # Capcom's first Big Blue, blue with a white moulding, CPS-1 on its marquee under the jutting head, a made-up fighter on its screen; its focused clip flips a coin into the door, flashes START, rolls the stick for a special move and sends a fireball across to knock the rival back, and the marquee flickers for the win
+video = "videos/cps1.mp4"
 
 [systems.cps2]
 model = "models/systems/cps2.glb"   # Capcom's Q-Sound Big Blue, CPS-2 lit in the lightbox on its square top, a made-up street brawler on its screen; its focused clip flickers the lightbox on, pushes the stick and mashes the buttons as the brawler fights his way along, the cabinet thumping at the last blow
+video = "videos/cps2.mp4"
 
 [systems.cps3]
 model = "models/systems/cps3.glb"   # Capcom's Impress, white with pink and violet lines down its sides, CPS3 lit on the POP sign between its speakers, a made-up rooftop fighter on its screen; its focused clip flips a coin into the slot, presses START, spins the POP sign in a hop, and has the fighters trade blows as the speakers pump
+video = "videos/cps3.mp4"
 
 [systems.crvision]
 model = "models/systems/crvision.glb"   # the CreatiVision, black with its woodgrain ends, its two controllers docked in front as one keyboard and a cartridge in its right end; its focused clip slides ON, shoves the cartridge out and back in, springs the two controllers up to clap together over the middle and twirls their joysticks
 
 [systems.daphne]
 model = "models/systems/daphne.glb"   # a tall black laserdisc cabinet with gold stripes and a disc down its side, DAPHNE lit on its leaning marquee, a made-up adventure painted on its screen; its focused clip flips a coin into the door, presses START, and leaps the knight over the moat as the stick is thrown, the score lighting up and the marquee flickering
+video = "videos/daphne.mp4"
 
 [systems.desktop]
 model = "models/systems/desktop.glb"   # an unbranded laptop, open, its screen showing a made-up desktop of shortcuts; its focused clip nods the lid shut and springs it open, double-clicks the game's shortcut on the touchpad, zooms its window open, hops its figure and clicks it shut
+video = "videos/desktop.mp4"
 
 [systems.doom]
 model = "models/systems/doom.glb"   # DOOM in heavy rusty-red letters on an iron plinth, their sides brown; its focused clip jumps the letters one after another, then all four leap together and land with a thud that shakes the plinth
 
 [systems.dos]
 model = "models/systems/dos.glb"   # a 386 desktop of about 1991 with its VGA monitor on it showing a two-panel file manager in text mode, and its keyboard; its focused clip ejects a floppy from drive A in a double flip and takes it back, types in a wave, flickers the drive light and flies a plane over a made-up game's city at dusk
+video = "videos/dos.mp4"
 
 [systems.dragon32]
 model = "models/systems/dragon32.glb"   # the beige Dragon 32, its badge in rainbow letters, a cartridge in its right side, in front of a portable television; its focused clip slides the cartridge out, flips it and slides it back, starts the game and plays it on the arrow keys
+video = "videos/dragon32.mp4"
 
 [systems.dreamcast]
 model = "models/systems/dreamcast.glb"   # the European Dreamcast with its blue swirl, its controller with a VMU in front; its focused clip presses OPEN, flings the lid up, spins a GD-ROM out of the well and back, shuts it and lights the power lamp, then hops the VMU out of the controller in a turn and plays on A, B, X and Y
@@ -180,57 +208,70 @@ model = "models/systems/easyrpg.glb"   # a wooden treasure chest bound in gold, 
 
 [systems.electron]
 model = "models/systems/electron.glb"   # the cream Electron with a Plus 1 on its back, a ROM cartridge in its slot, in front of a portable television; its focused clip flips the cartridge up out of its slot and back in, presses CTRL and BREAK, and plays the game
+video = "videos/electron.mp4"
 
 [systems.favourites]
 model = "models/systems/favourites.glb"   # a chunky gold star; its focused clip leaps it into a spin and scatters sparkles
 
 [systems.fbneo]
 model = "models/systems/fbneo.glb"   # a red four-game cabinet, FBNEO lit on the lightbox on its top over its four games, FINALBURN up its side, a made-up desert adventure on its screen; its focused clip runs the lights along the four games and picks one, presses START, and hits the four buttons in turn as the skimmer races over the dunes
+video = "videos/fbneo.mp4"
 
 [systems.fds]
 model = "models/systems/fds.glb"   # a Famicom on its Disk System drive, its RAM adapter in the slot and its controllers docked; its focused clip ejects the disk card, which leaps out and rolls over in the air before slotting back in, flickers the drive lamp, then powers the Famicom on and plays on controller II
 
 [systems.flash]
 model = "models/systems/flash.glb"   # a silver LCD monitor of the 2000s on its foot, a browser filling its screen with a made-up Flash game loading in the page, and a mouse; its focused clip fills the preloader, clicks PLAY, clicks the runner into hops, right-clicks the menu and loads the page again
+video = "videos/flash.mp4"
 
 [systems.fm7]
 model = "models/systems/fm7.glb"   # Fujitsu's FM-7, its keyboard in its case with the PF keys at the back, its colour display behind it and a data recorder at its side; its focused clip opens the recorder, twirls a cassette up out of it and back, holds PLAY while F-BASIC loads a made-up game, and plays it on the keypad
+video = "videos/fm7.mp4"
 
 [systems.fmtowns]
 model = "models/systems/fmtowns.glb"   # Fujitsu's FM Towns, its dark grey tower with the CD drive's ring and FM TOWNS on its side, beside its display, with its keyboard and pad; its focused clip presses OPEN, slides the tray out, spins a CD up off it and back down, takes it in, dances the level meter and races a made-up game on the pad
+video = "videos/fmtowns.mp4"
 
 [systems.fpinball]
 model = "models/systems/fpinball.glb"   # a pinball machine on its legs, a made-up comet game on its backglass and playfield; its focused clip pulls the plunger and fires the ball round the bumpers, flips it back up and drains it home, the backglass flashing and the bumpers kicking
 
 [systems.gamate]
 model = "models/systems/gamate.glb"   # the dark grey Gamate standing up, its screen in the black bezel with the red line rising above its top edge, the big yellow D-pad, the red pills and the yellow A and B; its focused clip shoots the card up out of its slot in a flip and back, switches on, flies a ship across the screen while the D-pad rocks and A and B fire, and hops
+video = "videos/gamate.mp4"
 
 [systems.gameandwatch]
 model = "models/systems/gameandwatch.glb"   # a Multi Screen Game & Watch in brown and cream, open on the table, a made-up game on its two LCD screens; its focused clip presses GAME A and steps the figures across both screens as an LCD does while the cross rocks and JUMP fires, then snaps it shut and springs it open
 
 [systems.gamecom]
 model = "models/systems/gamecom.glb"   # the Game.com standing up, silver over its charcoal band, its touch screen showing the menu, the stylus in its groove and a cartridge in its right end; its focused clip lifts the stylus out to tap the screen three times and slides it home, shoots the cartridge out of its slot and back, and runs along A, B, C and D
+video = "videos/gamecom.mp4"
 
 [systems.gamegear]
 model = "models/systems/gamegear.glb"   # the black Game Gear standing up, a cartridge in its back; its focused clip flips the cartridge out and back in, slides the power on and lights its lamp, then flies a ship across the screen while 1 and 2 fire and the Game Gear leans into every turn
+video = "videos/gamegear.mp4"
 
 [systems.gb]
 model = "models/systems/gb.glb"   # the grey DMG-01 standing up, a cartridge in its back; its focused clip pops the cartridge out in a spin and back in, switches on and plays a hop on the dot-matrix screen
+video = "videos/gb.mp4"
 
 [systems.gba]
 model = "models/systems/gba.glb"   # the indigo AGB-001 standing up, a cartridge in its top; its focused clip lights the power lamp, pops the cartridge out in a twirl and back, then steers left and right like a wheel while a figure runs on the screen, and clicks L and R
+video = "videos/gba.mp4"
 
 [systems.gbc]
 model = "models/systems/gbc.glb"   # the Game Boy Color in Dandelion yellow standing up, a cartridge in its back; its focused clip switches it on and it spins round for joy, a figure runs and hops on the colour screen, the infrared port blinks, then the cartridge flips out end over end and back in
+video = "videos/gbc.mp4"
 
 [systems.gc]
 model = "models/systems/gc.glb"   # the indigo GameCube, its handle at the back and its controller in front; its focused clip presses OPEN, springs the lid up and spins a mini disc up out of it and back, shuts the lid, powers on, then the controller plays and turns a happy circle
 
 [systems.gmaster]
 model = "models/systems/gmaster.glb"   # the slate grey Game Master standing up, its glossy black visor sweeping down round the silver surround and GAME MASTER in orange under the screen; its focused clip pokes the cartridge up and back, hammers A and B while the handheld leans left and right to steer the car on its screen, then pirouettes
+video = "videos/gmaster.mp4"
 
 [systems.gp32]
 model = "models/systems/gp32.glb"   # the white GP32 standing up, its big screen in the greige frame, the D-pad disc in its ring and A and B, its round grips behind; its focused clip flicks the SmartMedia card up out of its slot end over end and back, lights the power lamp, taps L and R in turn so the handheld rocks, and hops the figure on the colour screen
+video = "videos/gp32.mp4"
 
 [systems.gx4000]
 model = "models/systems/gx4000.glb"   # Amstrad's GX4000 in its pale grey, the two rails with their round pads, the pink switch and its controller; its focused clip pops the cartridge out in a spin and drops it home, flicks the switch and lights the power light, presses PAUSE twice, plays on the D-pad, 1 and 2, and ends with a happy wobble
@@ -240,21 +281,25 @@ model = "models/systems/intellivision.glb"   # Mattel's Intellivision, its two c
 
 [systems.j2me]
 model = "models/systems/j2me.glb"   # an unbranded candybar keypad phone standing up, its silver front plate, the screen, the soft and navi keys and the twelve keys; its focused clip rings it, buzzing it across the table and lighting its screen, answers on the green key, then plays a snake game on 2, 4, 6 and 8
+video = "videos/j2me.mp4"
 
 [systems.lcdgames]
 model = "models/systems/lcdgames.glb"   # an unbranded dedicated LCD handheld standing up, its printed art panel round the LCD of a made-up racing game, the red D-pad and action bars on their blue bosses; its focused clip plays the LCD as its segments do, the oncoming car jumping down its lane and the player blinking lane to lane to dodge it, the D-pad rocking with each move
 
 [systems.lowresnx]
 model = "models/systems/lowresnx.glb"   # LowRes NX's grey handheld held sideways, a made-up racing game on its screen in teal and orange; its focused clip slides the screen up to show the keyboard under it, types, slides it back down and races the car on the screen
+video = "videos/lowresnx.mp4"
 
 [systems.lutro]
 model = "models/systems/lutro.glb"   # a golden lyre on its wooden sound box, five strings and two notes in the air; its focused clip plucks the strings one after another as the notes float up, sways it, and strums them all with a hop
 
 [systems.macintosh]
 model = "models/systems/macintosh.glb"   # the first Macintosh, its keyboard and mouse in front of it, its one-bit desktop on the screen; its focused clip somersaults a floppy out of the slot and back in, opens a game in a window with the mouse, clicks its figure into hops and hops for joy
+video = "videos/macintosh.mp4"
 
 [systems.mame]
 model = "models/systems/mame.glb"   # a black classic upright with a yellow moulding and stripes, MAME lit on its jutting marquee, a made-up climbing game on its upright screen; its focused clip presses START, pushes the stick as the climber runs the girders and climbs the ladders to the top, flips a coin in for another go, then hops for joy as the marquee flickers
+video = "videos/mame.mp4"
 
 [systems.mastersystem]
 model = "models/systems/mastersystem.glb"   # the first Master System in black and red, a cartridge in its slot, its Control Pad in front; its focused clip presses POWER, spits a Sega Card out of the card slot to flip in the air and slides it back in, then plays 1 and 2 on the pad and presses PAUSE
@@ -270,30 +315,39 @@ model = "models/systems/megadrive.glb"   # the first Mega Drive, the European on
 
 [systems.megaduck]
 model = "models/systems/megaduck.glb"   # the white Mega Duck standing up, its slate bezel with SUPER STEREO SOUND over the screen, the turquoise D-pad, B and A, and Mega Duck lettered under the pad; its focused clip pops the cartridge out of the back in a spin, switches on, waddles side to side like a duck while A and B are played and the figure hops, and ends with a hop
+video = "videos/megaduck.mp4"
 
 [systems.mess]
 model = "models/systems/mess.glb"   # a stack of little machines: a desktop computer, a console on it, a wood-grain television showing a made-up game and a handheld on top; its focused clip powers them on one after another, flips the handheld up in a spin and wobbles the whole stack like a jelly
+video = "videos/mess.mp4"
 
 [systems.model2]
 model = "models/systems/model2.glb"   # a sit-down driving cabinet, black with orange sides, MODEL 2 lit on its canopy, a made-up racing game on its screen; its focused clip presses START, floors the pedal and swings the wheel as the car weaves down the road, bounces the seat over the kerbs, throws the shifter and flickers the canopy for the lap
+video = "videos/model2.mp4"
 
 [systems.model3]
 model = "models/systems/model3.glb"   # Sega's Blast City, white with a sunset swoosh down its side, MODEL 3 lit under its hood, a made-up snowboarding game on its screen; its focused clip flips a coin into the door, presses START, and zig-zags the boarder down the slope as the stick sways, the marquee flickering at the big jump
+video = "videos/model3.mp4"
 
 [systems.moto]
 model = "models/systems/moto.glb"   # a Thomson MO5 in charcoal, its MEMO5 cartridge in its slot and its light pen beside it, in front of a 1980s television showing a drawing program; its focused clip pops the cartridge up in a spin, then flies the light pen to the screen to stamp a heart, a star and a note on the drawing
+video = "videos/moto.mp4"
 
 [systems.msx]
 model = "models/systems/msx1.glb"   # a Philips VG-8020 in front of a black television; its focused clip lifts the cartridge lid, flips a cartridge up out of its slot and back, rocks the power switch and plays the game on the cursor keys
+video = "videos/msx1.mp4"
 
 [systems.msx1]
 model = "models/systems/msx1.glb"   # a Philips VG-8020 in front of a black television; its focused clip lifts the cartridge lid, flips a cartridge up out of its slot and back, rocks the power switch and plays the game on the cursor keys
+video = "videos/msx1.mp4"
 
 [systems.msx2]
 model = "models/systems/msx2.glb"   # a Philips VG-8235, its keyboard in front of the main unit with the 3.5 drive in its right end, a Philips monitor on it showing the MSX2 logo; its focused clip ejects the disk in a flip and back, flickers FDD BUSY while Disk BASIC comes up, and plays the game
+video = "videos/msx2.mp4"
 
 [systems.msxturbor]
 model = "models/systems/msxturbor.glb"   # a Panasonic FS-A1GT, its glossy black band and its 3.5 drive in its right end, in front of a television showing the turbo R logo; its focused clip spins a disk out of the drive and back, lights the R800 lamp for the game, flicks the autofire slider and fires away
+video = "videos/msxturbor.mp4"
 
 [systems.mugen]
 model = "models/systems/mugen.glb"   # an arcade stick for a fighting game: a red ball-top lever and six buttons on a black case printed M.U.G.E.N; its focused clip rolls the lever through a special move and punches, mashes a combo, then throws an uppercut that hops the whole stick
@@ -303,6 +357,7 @@ model = "models/systems/multivision.glb"   # the cream Othello Multivision on it
 
 [systems.n3ds]
 model = "models/systems/n3ds.glb"   # the first 3DS in Aqua Blue, open on the table; its focused clip snaps the lid shut and springs it open, slides the 3D slider up so the figure on the top screen leaps out towards you while the Circle Pad steers, then slides it back
+video = "videos/n3ds.mp4"
 
 [systems.n64]
 model = "models/systems/n64.glb"   # the charcoal Nintendo 64 with its grey controller, a cartridge standing in its slot; its focused clip launches the cartridge up in a double twirl and back home, slides POWER on and lights the lamp, then the controller rumbles while its stick swings round
@@ -312,15 +367,19 @@ model = "models/systems/n64dd.glb"   # the Nintendo 64 standing on its 64DD driv
 
 [systems.naomi]
 model = "models/systems/naomi.glb"   # a white Sega candy cabinet with NAOMI lit on its marquee, a made-up undersea game on its screen; its focused clip flips a coin into the slot, flashes START and presses it, and plays: the sub cruises the sea as the stick rolls and the buttons are hit, then a happy hop
+video = "videos/naomi.mp4"
 
 [systems.naomi2]
 model = "models/systems/naomi2.glb"   # the same Sega candy cabinet with NAOMI 2's marquee, a made-up western on its screen; its focused clip flickers the marquee on, rolls the stick and fires the buttons as the cowboy hops along the street, the cabinet jolting at each shot
+video = "videos/naomi2.mp4"
 
 [systems.naomigd]
 model = "models/systems/naomigd.glb"   # the same Sega candy cabinet with NAOMI GD-ROM's marquee, a made-up flying game on its screen; its focused clip flips a coin in, presses START twice, and loops the plane round the sky as the stick follows it and the cabinet banks with it
+video = "videos/naomigd.mp4"
 
 [systems.nds]
 model = "models/systems/nds.glb"   # a white DS Lite open on the table; its focused clip draws the stylus out of its silo, flips it over the touch screen and taps three stars into place, while the D-pad and A play, then tucks the stylus away and nods the lid
+video = "videos/nds.mp4"
 
 [systems.neogeo]
 model = "models/systems/neogeo.glb"   # the Neo Geo AES, its huge cartridge in the slot in the raised racetrack, and its arcade stick in front; its focused clip heaves the cartridge up for a turn and drops it home with a thump, slides POWER on, then rolls the lever round a quarter and fires A, then B, C and D in a combo that rocks the console
@@ -333,12 +392,15 @@ model = "models/systems/nes.glb"   # the front-loading NES-001 with its controll
 
 [systems.ngage]
 model = "models/systems/ngage.glb"   # the first N-Gage standing up, its taco curve, the silver panel round the portrait screen, the D-pad disc and the keypad fanning round the right; its focused clip rings it, the call key blinking as it buzzes, turns it edge-on for a call the way it was held to the ear, then mashes 5 and 7 as a ship climbs the screen
+video = "videos/ngage.mp4"
 
 [systems.ngp]
 model = "models/systems/ngp.glb"   # the monochrome Neo Geo Pocket in carbon black, standing up, a cartridge in its back; its focused clip pops the cartridge out in a spin and back in, switches on, then sweeps the clicky stick round a quarter and fires A: the fighter on the screen throws a fireball and the Pocket jumps with it
+video = "videos/ngp.mp4"
 
 [systems.ngpc]
 model = "models/systems/ngpc.glb"   # the Neo Geo Pocket Color in Platinum Blue, standing up, a cartridge in its back; its focused clip pops the cartridge out in a spin and back in, switches on, then sweeps the clicky stick round a quarter and fires A: the fighter on the screen throws a fireball and the Pocket jumps with it
+video = "videos/ngpc.mp4"
 
 [systems.odyssey2]
 model = "models/systems/odyssey2.glb"   # the Magnavox Odyssey², its keyboard and cartridge slot, with its two joysticks; its focused clip types a run on the keyboard, pops the cartridge up in a spin and back, presses POWER with a bounce, then swings a joystick and hammers its red ACTION button while the other answers
@@ -348,21 +410,27 @@ model = "models/systems/openbor.glb"   # a dented blue oil drum from a beat 'em 
 
 [systems.oric]
 model = "models/systems/oric.glb"   # the black Atmos on its red base with a cassette recorder at its right, in front of a portable television; its focused clip opens the recorder, drops a cassette in with a bounce, types CLOAD, plays the tape while the reels turn, and a mole pops out of its holes
+video = "videos/oric.mp4"
 
 [systems.palm]
 model = "models/systems/palm.glb"   # an unbranded PalmPilot-style PDA standing up: charcoal, its screen showing the launcher above the Graffiti area, its round application buttons and the stylus in its silo; its focused clip draws the stylus up out of the silo, writes a letter in the Graffiti box, taps an icon on the screen and puts the stylus home
+video = "videos/palm.mp4"
 
 [systems.pc]
 model = "models/systems/pc.glb"   # the IBM PC 5150 with its two full-height drives, its 5151 display showing DOS on green phosphor, its 83-key keyboard with the function keys at its left; its focused clip turns drive A's latch open, sends a 5.25-inch floppy somersaulting out and back in, types a wave across the keys and runs a made-up game in green
+video = "videos/pc.mp4"
 
 [systems.pc88]
 model = "models/systems/pc88.glb"   # an NEC PC-8801mkII SR with its two drives side by side, its display on it showing a made-up role-playing game in eight colours, and its keyboard; its focused clip flips DRIVE 1's latch, pops the floppy out and back, runs N88-BASIC with the drive light flickering, ripples the keys and walks a knight across the title
+video = "videos/pc88.mp4"
 
 [systems.pc98]
 model = "models/systems/pc98.glb"   # an NEC PC-9801VM with its colour monitor on it and its keyboard in front, a made-up adventure game on the screen; its focused clip turns drive 1's lever open, slides a 5.25-inch floppy out and back in and turns the lever shut, presses POWER for the memory check, types the story's lines in with RETURN and bows
+video = "videos/pc98.mp4"
 
 [systems.pcarcade]
 model = "models/systems/pcarcade.glb"   # Taito's Vewlix, black with a white slash and a red stripe down its side, PC ARCADE lit red on its header, a made-up HD fighter on its wide screen; its focused clip flickers the header on, rushes the fighters together as the white buttons are mashed and the stick rolled, the cabinet shaking at each clash
+video = "videos/pcarcade.mp4"
 
 [systems.pcengine]
 model = "models/systems/pcengine.glb"   # the white PC Engine, a HuCard in its slot, its pad in front; its focused clip slides the HuCard out, flips it over in the air and slides it home, locks it with the green power switch and plays RUN, then II and I in turbo bursts
@@ -375,15 +443,19 @@ model = "models/systems/pcfx.glb"   # NEC's PC-FX, a white tower, and its pad; i
 
 [systems.pet]
 model = "models/systems/pet.glb"   # the first PET, keyboard, cassette deck and monitor in one cream case on its black plinth; its focused clip tilts the cassette door open, flips a cassette out and back, types LOAD, plays the tape to READY. and drives a tank across the screen
+video = "videos/pet.mp4"
 
 [systems.pico8]
 model = "models/systems/pico8.glb"   # a small blocky fantasy console in PICO-8's dark blue, its sixteen colours a keypad beside its square screen, a cartridge in its top and its little pad in front; its focused clip pops the cartridge out in a spin and back, ripples the keypad and sends a figure hopping over the screen
+video = "videos/pico8.mp4"
 
 [systems.plus4]
 model = "models/systems/plus4.glb"   # the dark Plus/4 with its cream keys and cooling fins, its 1531 Datassette at its right, in front of a portable television; its focused clip ejects the cassette in a flip and back, types LOAD, plays the tape through SEARCHING and FOUND to the game, and stops
+video = "videos/plus4.mp4"
 
 [systems.pokemini]
 model = "models/systems/pokemini.glb"   # the Pokemon mini in Wooper Blue standing up, a made-up game on its LCD; its focused clip plays it on the D-pad and A, then shakes the handheld for its shock sensor so the figure tumbles, and pops the little cartridge out of its top in a twirl and back
+video = "videos/pokemini.mp4"
 
 [systems.ports]
 model = "models/systems/ports.glb"   # a little cargo ship on the sea, stacked with coloured containers, its bridge and funnel at the stern; its focused clip rocks it on the swell, puffs smoke from the funnel, rolls a wave past and sounds its horn with a squash
@@ -402,9 +474,11 @@ model = "models/systems/ps5.glb"   # the first PS5 standing on its stand, its wh
 
 [systems.psp]
 model = "models/systems/psp.glb"   # a piano-black PSP-1000 standing up, a made-up shooter on its screen; its focused clip turns it round, springs the UMD door open and flips the UMD out and back, turns it to face you again, lights POWER and flies the ship on the screen
+video = "videos/psp.mp4"
 
 [systems.psvita]
 model = "models/systems/psvita.glb"   # the first PS Vita, a black PCH-1000 standing up, a made-up platformer on its screen; its focused clip wakes it with the PS button, leans with the play as both sticks and the buttons run a figure across the screen, jolts at the finish and hops
+video = "videos/psvita.mp4"
 
 [systems.psx]
 model = "models/systems/psx.glb"   # the grey SCPH-1002 and its pad; its focused clip presses OPEN, springs the lid up and flips a black disc out of the well and back, slams the lid shut, lights POWER and plays on the pad
@@ -420,6 +494,7 @@ model = "models/systems/recently_played.glb"   # a red twin-bell alarm clock on 
 
 [systems.samcoupe]
 model = "models/systems/samcoupe.glb"   # the off-white SAM Coupé, a SAM Drive in its right bay, in front of a black television; its focused clip flips a disk out of the drive and back, boots SAM BASIC while the drive's light flickers, and skis down the game's mountain
+video = "videos/samcoupe.mp4"
 
 [systems.satellaview]
 model = "models/systems/satellaview.glb"   # a Super Famicom on its Satellaview receiver, the BS-X cartridge in its slot with a memory pack in its top; its focused clip powers the receiver and the console on, drops three broadcast waves into the cartridge while ACCESS flickers, then pops the memory pack out in a twirl and back
@@ -462,12 +537,15 @@ model = "models/systems/solarus.glb"   # a blocky sun, its pointed rays in two r
 
 [systems.spectravideo]
 model = "models/systems/spectravideo.glb"   # the SV-318 with its built-in joystick, a cartridge in its slot, in front of a woodgrain television; its focused clip pushes the cartridge home with a click, goes from SV BASIC to the game and stirs the joystick round while a ship loops on the screen
+video = "videos/spectravideo.mp4"
 
 [systems.steam]
 model = "models/systems/steam.glb"   # the first Steam Deck, the LCD model, standing up: its screen between the D-pad, sticks and trackpads, ABXY, STEAM and its grips behind; its focused clip picks it up and tilts it to the player, presses STEAM and A, plays the sticks and pulls R2 as the figure runs, rumbles it, and puts it down
+video = "videos/steam.mp4"
 
 [systems.stv]
 model = "models/systems/stv.glb"   # Sega's Versus City, two white cabinets back to back under an orange roof with WINNER on it, ST-V on its bulletin board, a made-up bubble puzzle on its screen; its focused clip aims the stick, fires a bubble up into the rows to pop them, lights WINNER on the roof and wobbles for joy, then fires another
+video = "videos/stv.mp4"
 
 [systems.sufami]
 model = "models/systems/sufami.glb"   # Bandai's SuFami Turbo standing in a Super Famicom's slot, a mini cartridge in each of its two slots; its focused clip powers on, bobs the two cartridges up and down in turn like keys, then throws both up spinning opposite ways and catches them
@@ -477,48 +555,61 @@ model = "models/systems/supergrafx.glb"   # the SuperGrafx in charcoal, SUPER GR
 
 [systems.supervision]
 model = "models/systems/supervision.glb"   # the original two-piece Supervision standing up, its controls below and its screen unit on the black bellows neck, a cartridge in the top of its back; its focused clip pops the cartridge out in a spin, lights the power lamp, tilts the screen back on its bellows while A and B are played, then nods it to the beat
+video = "videos/supervision.mp4"
 
 [systems.supracan]
 model = "models/systems/supracan.glb"   # the charcoal Super A'Can, a cartridge standing in its slot, and its controller with the lavender D-pad and four coloured buttons; its focused clip presses EJECT and the cartridge shoots up in a spin and drops home, slides POWER on, drums the four buttons and hops the pad round
 
 [systems.switch]
 model = "models/systems/switch.glb"   # the Switch standing with its neon blue and red Joy-Con on; its focused clip slides the right Joy-Con up off its rail, spins it in the air and clicks it back, then a figure runs and hops on the screen while the left stick steers
+video = "videos/switch.mp4"
 
 [systems.switch2]
 model = "models/systems/switch2.glb"   # the Switch 2 on its kickstand with its Joy-Con 2, their sticks ringed in light blue and red; its focused clip snaps the right Joy-Con 2 off, lays it on its side on the table and glides it as a mouse while the cursor clicks a tile, then snaps it home with a jolt
+video = "videos/switch2.mp4"
 
 [systems.symbian]
 model = "models/systems/symbian.glb"   # an unbranded two-way slider phone of the late 2000s standing up, silver and plum, its screen and navi ring; its focused clip slides it open to show the keypad and presses keys, snaps it shut, then slides the other way to show the media keys as a note pops out
+video = "videos/symbian.mp4"
 
 [systems.tanodragon]
 model = "models/systems/tanodragon.glb"   # the ivory Tano Dragon, DRAGON By TANO on its badge, in front of a portable television; its focused clip types a two-line program in ripples across the keys and runs it, filling the screen with its greeting, and shimmies
+video = "videos/tanodragon.mp4"
 
 [systems.ti99]
 model = "models/systems/ti99.glb"   # the silver and black TI-99/4A with its two joysticks, in front of a woodgrain television; its focused clip slides the command module out, flips it and back into its slot, goes from the colour bars to the menu on 2 and steers a ship on the joystick
+video = "videos/ti99.mp4"
 
 [systems.tic80]
 model = "models/systems/tic80.glb"   # a tiny fantasy computer in TIC-80's blue and navy, a made-up dungeon game on its wide screen, a cartridge in its side and its keyboard in front; its focused clip pops the cartridge out in a flip and back, types, walks a figure to the chest on the screen and hops the computer
+video = "videos/tic80.mp4"
 
 [systems.to8]
 model = "models/systems/to8.glb"   # a Thomson TO8D in off-white with its yellow ENT key and its drive in its right side, in front of its colour monitor showing the start-up menu; its focused clip skims a floppy out of the side in a spin and back, flickers the drive light, presses ENT and sails a made-up game's boat while the keys ripple
+video = "videos/to8.mp4"
 
 [systems.triforce]
 model = "models/systems/triforce.glb"   # a sit-down kart racer, blue with a red swoosh, TRIFORCE lit on the sign on its top, a made-up kart race on its screen; its focused clip presses the item button, jiggles the wheel as the kart drifts and jumps, bounces the bucket seat with each jump, and wobbles the sign
+video = "videos/triforce.mp4"
 
 [systems.trs-80]
 model = "models/systems/trs-80.glb"   # a TRS-80 Model I, its Video Display behind it and a cassette recorder at its right; its focused clip types CLOAD, holds PLAY down while the reels turn and the asterisks blink in the corner, then plays the game
+video = "videos/trs-80.mp4"
 
 [systems.type-x]
 model = "models/systems/type-x.glb"   # Taito's Egret II, pale grey with a magenta band down its side, TYPE X lit on its marquee under the POP sign, a made-up vertical shooter on its upright screen; its focused clip presses START, dodges the ship from side to side as the stick follows it and the buttons fire shots up the screen, and wobbles the POP sign
+video = "videos/type-x.mp4"
 
 [systems.uzebox]
 model = "models/systems/uzebox.glb"   # the Uzebox kit's bare red board on its standoffs, its chips, jacks and SD card, with an SNES-style pad lying in front; its focused clip presses POWER and lights LED1, slides the SD card out and flips it back in, sets the capacitors bopping in a wave and plays the pad
 
 [systems.vectrex]
 model = "models/systems/vectrex.glb"   # the black Vectrex, a vector picture on its tube, its controller on the table in front; its focused clip runs over buttons 1 to 4, weaves the ship across the tube with the stick, fires at the rock, which bursts as the cabinet jolts, and brings it back
+video = "videos/vectrex.mp4"
 
 [systems.vic20]
 model = "models/systems/vic20.glb"   # the cream breadbin with its brown keys and tan function keys, a cartridge in its back, in front of a portable television; its focused clip pulls the cartridge out in a spin and plugs it back with a thump, switches on to the game and plays it on f1, Z, X and the space bar
+video = "videos/vic20.mp4"
 
 [systems.vircon32]
 model = "models/systems/vircon32.glb"   # Vircon32's off-white console, a cartridge of a made-up shooter in its top, and its gamepad in front; its focused clip pops the cartridge out in a spin and back in, lights the power lamp and plays on the pad
@@ -534,33 +625,42 @@ model = "models/systems/vsmile.glb"   # the orange V.Smile on its periwinkle fee
 
 [systems.wasm4]
 model = "models/systems/wasm4.glb"   # a little square green handheld with notched corners, a made-up platform game on its square screen in WASM-4's four greens; its focused clip presses its buttons and rocks its pad as the figure hops, then flips the handheld round in a jump
+video = "videos/wasm4.mp4"
 
 [systems.wii]
 model = "models/systems/wii.glb"   # the white Wii standing on its stand, its remote leaning on its side; its focused clip lights the power light, rolls a disc out of the slot like a wheel and back in, the slot glows blue, and the remote rumbles, lights player 1 and hops
 
 [systems.wiiu]
 model = "models/systems/wiiu.glb"   # the black Wii U lying down, its GamePad standing in its cradle in front, the Wii U Menu on its screen; its focused clip spins a disc out of the console and back, then the GamePad picks a tile, starts the game with A, plays it with a hop and goes HOME
+video = "videos/wiiu.mp4"
 
 [systems.windows]
 model = "models/systems/windows.glb"   # a gaming PC of the 2020s: a black tower with three lit fans behind its front and its insides glowing through its side, a wide monitor showing a made-up desktop, a rainbow-lit keyboard and a mouse on a mat with a lit edge; its focused clip spins the fans up, chases the lights, double-clicks a made-up game and plays it on WASD and the mouse
+video = "videos/windows.mp4"
 
 [systems.windows3x]
 model = "models/systems/windows3x.glb"   # a 486 desktop of about 1993 with its SVGA monitor on it showing a made-up desktop of program groups, its keyboard and its mouse on a blue pad; its focused clip glides the mouse to open the Games group and a brick breaker, steers its paddle with the mouse while the ball flies, and closes it again
+video = "videos/windows3x.mp4"
 
 [systems.windows9x]
 model = "models/systems/windows9x.glb"   # a beige mini tower of about 1998, its monitor beside it showing a made-up teal desktop with its taskbar, its keyboard and mouse; its focused clip slides the CD-ROM's tray out, spins a CD down onto it and takes it in, clicks Play on the made-up game's window and races its car down the road
+video = "videos/windows9x.mp4"
 
 [systems.wonderswan]
 model = "models/systems/wonderswan.glb"   # the WonderSwan in Skeleton Green, its two diamonds of buttons for playing it either way up; its focused clip pops the cartridge out of the back in a spin, then turns the handheld on its end for a game played upright, A pressed as the figure leaps, and lays it back down
+video = "videos/wonderswan.mp4"
 
 [systems.wonderswancolor]
 model = "models/systems/wonderswancolor.glb"   # the WonderSwan Color in Crystal Blue, its colour screen and its two diamonds of buttons; its focused clip powers it on, spins it up in a hop, turns it on its end for a shooter played upright, and pops its cartridge out of the back and in again
+video = "videos/wonderswancolor.mp4"
 
 [systems.x1]
 model = "models/systems/x1.glb"   # Sharp's X1 in rose red, its cassette deck in its front, its black display on it showing the television's colour bars, and its keyboard; its focused clip switches the display to the computer, swings the deck's door open, flips a cassette out and back in, runs a made-up railway game's train along its line and goes back to the television
+video = "videos/x1.mp4"
 
 [systems.x68000]
 model = "models/systems/x68000.glb"   # Sharp's X68000, its twin grey towers on their plinth with the handle between them, its display, keyboard and mouse; its focused clip hops each tower in turn, wheels a floppy out of the left tower and back in, then plays a made-up shooting game, firing on SPACE, and jumps both towers for joy
+video = "videos/x68000.mp4"
 
 [systems.xbox]
 model = "models/systems/xbox.glb"   # the original Xbox in black, the X on its top round the green jewel, and its Controller S; its focused clip lights the power ring and the jewel, slides the tray out and flips a DVD over in the air, then stamps the heavy console down and plays on the pad
@@ -570,12 +670,16 @@ model = "models/systems/xbox360.glb"   # the first Xbox 360 in white, lying flat
 
 [systems.zmachine]
 model = "models/systems/zmachine.glb"   # a 1980s terminal, amber text adventure prose on its screen, its keyboard in front and a brass lantern lit beside it; its focused clip puts the lantern out with a flicker, types a command, and the lantern lights again with a hop and swings
+video = "videos/zmachine.mp4"
 
 [systems.zx81]
 model = "models/systems/zx81.glb"   # the little black ZX81, its 16K RAM pack in its back, in front of a portable television; its focused clip types LOAD "" on the membrane, loads through flickering bands into a game, until the RAM pack wobbles and the screen crashes; a thump and it starts again
+video = "videos/zx81.mp4"
 
 [systems.zxnext]
 model = "models/systems/zxnext.glb"   # the slim black Next, its stripes running over its right end, in front of a portable television; its focused clip pops the SD card out of its side in a spin and back, steps down the menu to the browser and into a game, and shimmies
+video = "videos/zxnext.mp4"
 
 [systems.zxspectrum]
 model = "models/systems/zxspectrum.glb"   # a 48K in front of a portable television; its focused clip types LOAD "", flashes the border red and cyan, then blue and yellow as the loading screen comes in a third at a time, flies a ship across it with a hop of joy, and resets to the copyright line
+video = "videos/zxspectrum.mp4"

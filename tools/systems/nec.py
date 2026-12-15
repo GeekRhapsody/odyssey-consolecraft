@@ -174,7 +174,8 @@ def pcfx(mid):
     tower.box((-8, 0, -15), (8, 30, 15), white, name='fx_tower', front=front, right=side, left=side)
     tower.box((-8, 30, -15), (8, 32, -7), white, name='fx_cap', top=[VENTS(2, 1, 12, 6, 'base-0.9', period=2)],
               front=[H(1, 1, 14, 'base-0.6')])
-    lid = tower.part('fx_lid', (0, 30, -7))
+    # hinged along its top's back edge: opened about its bottom edge, its back would swing into the cap behind it
+    lid = tower.part('fx_lid', (0, 31.4, -7))
     lid.box((-7, 30.02, -6.9), (7, 31.4, 13), white, name='fx_lid_panel', top=[H(2, 3, 10, 'base-0.8'), R(5, 17, 4, 2, 'base-0.6')],
             bottom=[R(0, 0, 14, 20, '#A8A8A6')])
     disc = silver_disc(tower, 'fx_disc', 0, 30.04, 3, r=6, label=('#D02A6A', '#E8C020'))

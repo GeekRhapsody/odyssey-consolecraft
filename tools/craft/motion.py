@@ -1,6 +1,7 @@
 """Clips as layers of moves: each move adds to one part's position, rotation or scale over its own span of time, and
-the sum is sampled at 30 frames a second and thinned to the keyframes a straight line between can't stand in for.
-Every clip starts and ends at the rest pose, as the launcher needs of a focused clip (it blends in from rest).
+the sum is sampled at 30 frames a second (craft.gltf thins the samples a straight line between their neighbours can
+stand in for). Every clip starts and ends at the rest pose, as the launcher needs of a focused clip (it blends in
+from rest).
 
 Positions are offsets in pixels in the part's parent's frame, rotations degrees (Blockbench's ZYX Euler) about the
 part's pivot, scales factors about the pivot (1 is rest; a move's scale is added to it).
@@ -10,6 +11,8 @@ from collections import defaultdict
 
 FPS = 30
 TOLERANCE = {'position': 0.03, 'rotation': 0.25, 'scale': 0.004}
+REST = {'position': (0.0, 0.0, 0.0), 'rotation': (0.0, 0.0, 0.0), 'scale': (1.0, 1.0, 1.0)}
+REST_SCALE = 0.001   # a part hidden at rest: too small to see, and never 0 (a node scaled to 0 can't be turned)
 
 
 # -- easing ----------------------------------------------------------------------------------------------------
@@ -104,6 +107,35 @@ class Clip:
             self.tween(part, 'rotation', t0 + crouch, air, spin)
         if lean:
             self.curve(part, 'rotation', t0, dur, lambda u: tuple(l * math.sin(math.pi * u) for l in lean))
+        return t0 + dur
+
+    def pop_out(self, part, t0, dur, offset, spin=(0, 360, 0), rise=2.0):
+        """Something hidden at rest (a coin, a heart, a note) popping out: it rests at almost nothing (Part.rest_scale,
+        set here) with its pivot inside the card, so the card's framing doesn't change; it goes out to offset while
+        still too small to see, appears with an overshoot, rises by rise turning by spin (whole turns), shrinks away
+        and goes home. Several pop_outs of one part must not overlap in time."""
+        part.rest_scale = REST_SCALE
+        o, grow = _vec(offset), 1 - REST_SCALE
+
+        def place(u):
+            if u < 0.15:
+                return tuple(c * out(u / 0.15) for c in o)
+            if u < 0.9:
+                lift = rise * inout((u - 0.15) / 0.75)
+                return (o[0], o[1] + lift, o[2])
+            k = 1 - (u - 0.9) / 0.1
+            return (o[0] * k, (o[1] + rise) * k, o[2] * k)
+
+        def size(u):
+            if u < 0.15 or u >= 0.85:
+                return (0.0,) * 3
+            if u < 0.35:
+                return (grow * out_back((u - 0.15) / 0.2),) * 3
+            return (grow * (1 - max(0.0, (u - 0.7) / 0.15)),) * 3
+        self.curve(part, 'position', t0, dur, place)
+        self.curve(part, 'scale', t0, dur, size)
+        if spin and any(spin):
+            self.tween(part, 'rotation', t0 + 0.15 * dur, 0.75 * dur, spin, ease='inout')
         return t0 + dur
 
     def press(self, part, t0, depth=0.6, dur=0.2, axis=(0, -1, 0)):
@@ -214,6 +246,19 @@ class Clip:
             self.step(part, 'scale', off, (1, 1, 1))
 
     # -- sampling ------------------------------------------------------------------------------------------------
+    def value(self, part, channel, t):
+        """The channel's value at t: its last held key by then, or its moves' sum; rest where it has neither."""
+        keys = self.steps.get((part, channel))
+        if keys:
+            v = REST[channel]
+            for kt, kv in sorted(keys, key=lambda k: k[0]):
+                if kt > t + 1e-9:
+                    break
+                v = kv
+            return v
+        layers = self.layers.get((part, channel))
+        return self._value(layers, channel, t) if layers else REST[channel]
+
     def _value(self, layers, channel, t):
         v = [0.0, 0.0, 0.0]
         for t0, t1, fn, hold in layers:
@@ -243,7 +288,7 @@ class Clip:
                 ok = True
                 for tm, vm in samples[i + 1:j + 1]:
                     f = (tm - ta) / (tb - ta)
-                    if any(abs(va[k] + (vb[k] - va[k]) * f - vm[k]) > tol for k in range(3)):
+                    if any(abs(va[k] + (vb[k] - va[k]) * f - vm[k]) > tol for k in range(len(va))):
                         ok = False
                         break
                 if not ok:
@@ -282,8 +327,13 @@ class Clip:
         from .model import uid
         animators = {}
         for (part, channel), keys in sorted(self.tracks().items(), key=lambda kv: (kv[0][0].name, kv[0][1])):
+            if part.virtual:
+                continue
             a = animators.setdefault(part.uuid, {'name': part.name, 'type': 'bone', 'rotation_global': False,
                                                  'quaternion_interpolation': False, 'keyframes': []})
+            if channel == 'scale' and part.rest_scale is not None:
+                # Blockbench's groups have no scale at rest: its keys say the whole scale (rest plus the moves)
+                keys = [(t, tuple(part.rest_scale + c - 1 for c in v), interp) for t, v, interp in keys]
             for i, (t, v, interp) in enumerate(keys):
                 a['keyframes'].append({
                     'channel': channel,

@@ -1,14 +1,14 @@
-"""Builds ConsoleCraft's cards: each card's Blockbench project (blockbench/<id>.bbmodel), which Blockbench exports as a
-glTF binary, finished for the launcher (models/systems/<id>.glb: see craft/postpass.py).
+"""Builds ConsoleCraft's cards: each card's glTF binary, which the launcher loads (models/systems/<id>.glb: see
+craft/gltf.py), its playing screen's video if it has one (videos/<id>.mp4: see craft/video.py), and a Blockbench
+project to look at it in (blockbench/<id>.bbmodel; its screen shows its rest picture, and edits made there don't come
+back into the build: the cards are tools/systems/'s code).
 
     python tools/build.py                    every card
     python tools/build.py gb ps2             those cards
-    python tools/build.py --projects-only    the Blockbench projects only (Blockbench isn't needed)
-    python tools/build.py --export-only gb   export a project as it is, after editing it in Blockbench
     python tools/build.py --inspect=<odyssey-scrape.exe> ...   check each card with the launcher's model inspector
+    python tools/build.py --theme            write theme.toml (alone, or after the cards)
 
-Needs Python 3.10+, Pillow and Blockbench 5 (BLOCKBENCH_EXE, or C:\\Program Files\\Blockbench\\Blockbench.exe).
-Blockbench runs in a profile of its own (in %LOCALAPPDATA%\\consolecraft), so your own settings aren't touched.
+Needs Python 3.11+, Pillow and ffmpeg (on the PATH: it encodes the screens).
 """
 import argparse
 import json
@@ -16,7 +16,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -25,25 +24,39 @@ sys.path.insert(0, str(ROOT / 'tools'))
 
 import systems  # noqa: E402
 from catalogue import SYSTEMS  # noqa: E402
-from craft import postpass  # noqa: E402
-from craft.blockbench import Blockbench  # noqa: E402
+from craft import gltf, video  # noqa: E402
 
 PROJECTS = ROOT / 'blockbench'
 MODELS = ROOT / 'models' / 'systems'
+VIDEOS = ROOT / 'videos'
 
 
-def write_project(model_id, builder):
+def build(model_id, builder):
+    """Writes the card's model, its screen's video (or removes a video it no longer has) and its Blockbench project;
+    returns the model and whether it has a video."""
     model = builder(model_id)
+    screen = video.playing_screen(model)
+    MODELS.mkdir(parents=True, exist_ok=True)
+    (MODELS / f'{model_id}.glb').write_bytes(gltf.card(model, screen))
+    clip = next((c for c in model.clips if c.name == 'focused'), None)
+    out = VIDEOS / f'{model_id}.mp4'
+    if screen is not None and clip is not None:
+        VIDEOS.mkdir(exist_ok=True)
+        video.encode(screen.frames(clip), (screen.w * video.SCALE, screen.h * video.SCALE), out)
+    else:
+        screen = None
+        out.unlink(missing_ok=True)
     PROJECTS.mkdir(exist_ok=True)
     (PROJECTS / f'{model_id}.bbmodel').write_text(json.dumps(model.bbmodel(), separators=(',', ':')), encoding='utf-8')
-    return model
+    return model, screen is not None
 
 
 THEME_HEAD = '''\
-# ConsoleCraft: every system's console made of blocks in Blockbench, its faces painted in pixel art, playing a
-# clip of its own while it's focused. Written by tools/build.py (edit the look there, and the cards in tools/systems/):
-# each card's Blockbench project is blockbench/<id>.bbmodel, exported to models/systems/<id>.glb. Everything this
-# theme leaves out (the games' boxes, the systems' colours) is Memory Card's, the launcher's base theme.
+# ConsoleCraft: every system's console made of blocks in Blockbench's style, its faces painted in pixel art, playing
+# a clip of its own while it's focused, its screen playing too. Written by tools/build.py (edit the look there, and
+# the cards in tools/systems/): each card is models/systems/<id>.glb, and a card whose screen plays has its video in
+# videos/<id>.mp4. Everything this theme leaves out (the games' boxes, the systems' colours) is Memory Card's, the
+# launcher's base theme.
 format = 1
 name = "ConsoleCraft"
 author = "Claudio Filipe"
@@ -74,10 +87,11 @@ direction = [0.0, 0.9, -0.4]
 colour = "#FF9A6A"
 energy = 0.2
 
-[ui.menu]                          # dark grey menus, warm white text, a lamp-yellow focus
+[ui.menu]                          # dark grey menus, warm white text, a lamp-yellow focus, in a blocky pixel face
 background = "#1D1D20"
 text = "#F2EEE6"
 accent = "#FFC94A"
+font = "fonts/PixelifySans-SemiBold.ttf"   # Pixelify Sans, SIL Open Font License 1.1 (fonts/OFL.txt)
 
 '''
 
@@ -88,7 +102,10 @@ def write_theme(registry):
     for system in sorted(SYSTEMS):
         mid = systems.SHARED.get(system, system)
         note = registry[mid](mid).note if mid in registry else ''
-        lines.append(f'[systems.{system}]\nmodel = "models/systems/{mid}.glb"' + (f'   # {note}' if note else '') + '\n\n')
+        entry = f'[systems.{system}]\nmodel = "models/systems/{mid}.glb"' + (f'   # {note}' if note else '') + '\n'
+        if (VIDEOS / f'{mid}.mp4').exists():
+            entry += f'video = "videos/{mid}.mp4"\n'
+        lines.append(entry + '\n')
     tmp = ROOT / 'theme.toml.tmp'
     tmp.write_text(''.join(lines).rstrip() + '\n', encoding='utf-8', newline='\n')
     os.replace(tmp, ROOT / 'theme.toml')
@@ -103,10 +120,7 @@ def inspect(exe, path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('ids', nargs='*', help='model ids (default: every card)')
-    ap.add_argument('--projects-only', action='store_true', help="write the .bbmodel files only")
-    ap.add_argument('--export-only', action='store_true', help='export the .bbmodel files as they are')
     ap.add_argument('--inspect', metavar='EXE', help="the launcher's odyssey-scrape.exe, to check each card")
-    ap.add_argument('--blockbench', metavar='EXE', help='Blockbench.exe (default: BLOCKBENCH_EXE or Program Files)')
     ap.add_argument('--theme', action='store_true', help='write theme.toml (alone, or after the cards)')
     args = ap.parse_args()
 
@@ -121,25 +135,13 @@ def main():
     if unknown:
         raise SystemExit(f'unknown cards: {", ".join(unknown)}')
 
-    if not args.export_only:
-        for i in ids:
-            m = write_project(i, registry[i])
-            s = m.stats()
-            print(f'{i}: {s["boxes"]} boxes, {s["parts"]} parts, {s["triangles"]} triangles, scale {s["scale"]}')
-    if args.projects_only:
-        return
-
-    MODELS.mkdir(parents=True, exist_ok=True)
     started = time.time()
-    with tempfile.TemporaryDirectory() as tmp, Blockbench(args.blockbench) as bb:
-        for i in ids:
-            raw = Path(tmp) / f'{i}.glb'
-            info = bb.export(PROJECTS / f'{i}.bbmodel', raw)
-            out = postpass.finish(raw.read_bytes(), material_name='craft')
-            (MODELS / f'{i}.glb').write_bytes(out)
-            print(f'{i}: exported by Blockbench ({info["elements"]} boxes, clips {", ".join(info["clips"]) or "none"}), '
-                  f'{len(out) // 1024} KB')
-    print(f'{len(ids)} exported in {time.time() - started:.1f} s')
+    for i in ids:
+        m, plays = build(i, registry[i])
+        st = m.stats()
+        print(f'{i}: {st["boxes"]} boxes, {st["parts"]} parts, {st["triangles"]} triangles, '
+              f'{(MODELS / f"{i}.glb").stat().st_size // 1024} KB' + (', its screen plays' if plays else ''))
+    print(f'{len(ids)} built in {time.time() - started:.1f} s')
     if args.theme:
         write_theme(registry)
 

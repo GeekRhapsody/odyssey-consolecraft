@@ -78,8 +78,11 @@ def arcadia(mid):
 
     c = m.clip('focused', 4.6)
     c.squash(body, 0.0, 0.06, 0.3)
-    c.hop(pads[0], 0.1, dur=0.8, height=8, squash=0.2, lean=(0, 0, 16))
-    c.hop(pads[1], 0.5, dur=0.85, height=9, squash=0.2, spin=(0, 0, -360))
+    # the pads fill their bays, so they hardly squash (widening, they'd push into the bays' ends) and the first leans
+    # only in the air (leaning on the deck, it would dip an edge into it)
+    c.hop(pads[0], 0.1, dur=0.8, height=8, squash=0.05)
+    c.curve(pads[0], 'rotation', 0.25, 0.39, lambda u: (0, 0, 16 * math.sin(math.pi * u)))
+    c.hop(pads[1], 0.5, dur=0.85, height=9, squash=0.05, spin=(0, 0, -360))
     c.pop(cart, 1.35, 1.0, (0, 15, 0), spin=(360, 0, 0))
     c.squash(body, 2.33, 0.1, 0.4)
     c.show(lamp, [(2.45, 4.45)], lamp.out)
@@ -87,8 +90,8 @@ def arcadia(mid):
     c.curve(sticks[1], 'rotation', 2.75, 1.2, lambda u: (0, 0, 22 * math.sin(math.pi * u) * math.sin(6 * math.pi * u)))
     c.wiggle(pads[0], 2.7, 1.0, amp=(0, 0, 3), cycles=3)
     c.wiggle(pads[1], 2.8, 1.0, amp=(3, 0, 0), cycles=3)
-    c.hop(pads[0], 3.95, dur=0.5, height=2.5, squash=0.12)
-    c.hop(pads[1], 4.0, dur=0.5, height=2.5, squash=0.12)
+    c.hop(pads[0], 3.95, dur=0.5, height=2.5, squash=0.05)
+    c.hop(pads[1], 4.0, dur=0.5, height=2.5, squash=0.05)
     return m
 
 
@@ -193,7 +196,7 @@ def creativision(mid):
     pads, knobs = [], []
     for sx, side in ((-1, 'l'), (1, 'r')):
         outer, inner = sx * 26.1, sx * 0.6
-        pad = m.part(f'pad_{side}', (outer, 6.8, 9.65))
+        pad = body.part(f'pad_{side}', (outer, 6.8, 9.65))   # docked: they go with the console as it squashes and hops
         x0 = min(outer, inner)
         pad.box((x0, 6.8, 3.85), (x0 + 25.5, 10.9, 15.45), case, name=f'pad_{side}_body',
                 top=[C(4.4 if sx < 0 else 21.1, 6, 3.2, deep), C(4.4 if sx < 0 else 21.1, 6, 2.4, '#4A4A48')])
@@ -222,8 +225,11 @@ def creativision(mid):
     c.squash(body, 1.35, 0.06, 0.3)
     for k, sx in enumerate((-1, 1)):
         c.curve(pads[k], 'rotation', 1.6, 1.0, _bump((0, 0, -sx * 38)))
-        c.curve(pads[k], 'position', 1.6, 1.0, _bump((-sx * 5.6, 5, 0)))
-        c.squash(pads[k], 2.58, 0.14, 0.35)
+        # in towards the middle only as they turn up, so their inner ends meet over it and never pass through each other
+        c.curve(pads[k], 'position', 1.6, 1.0, lambda u, sx=sx: (-sx * 5.6 * math.sin(math.pi * u) ** 4,
+                                                                 5 * math.sin(math.pi * u) ** 2, 0))
+        # landing flattened but not widened: their inner ends come down right beside each other and the divider
+        c.curve(pads[k], 'scale', 2.58, 0.35, lambda u: (0, -0.14 * math.cos(3 * math.pi * u) * (1 - u) ** 1.5, 0))
         c.turn(knobs[k], 2.9 + 0.1 * k, 0.7, (0, -sx * 360, 0))
     c.hop(body, 3.85, dur=0.6, height=2, squash=0.12)
     return m
@@ -277,8 +283,9 @@ def super_cassette_vision(mid):
     c.tween(switch, 'position', 0.05, 0.15, (1.7, 0, 0))
     c.tween(switch, 'position', 4.55, 0.15, (-1.7, 0, 0))
     c.swing(flap, 0.3, 2.0, (-110, 0, 0), hold=0.9)
-    c.hop(pads[0], 0.8, dur=0.75, height=6, squash=0.2, lean=(0, 0, 12))
-    c.hop(pads[1], 1.05, dur=0.75, height=6, squash=0.2, lean=(0, 0, -12))
+    # squashing less than the usual hop: widening, they'd push into the compartment's back wall as they land
+    c.hop(pads[0], 0.8, dur=0.75, height=6, squash=0.16, lean=(0, 0, 12))
+    c.hop(pads[1], 1.05, dur=0.75, height=6, squash=0.16, lean=(0, 0, -12))
     c.squash(body, 2.3, 0.08, 0.35)
     c.pop(cart, 2.6, 1.0, (0, 13, 0), spin=(0, 360, 0))
     c.squash(body, 3.6, 0.1, 0.4)
@@ -295,7 +302,7 @@ def pv1000(mid):
     case, joy, aqua, plate = '#3E5277', '#25324F', '#69C0B7', '#D3D3CF'
     body = m.part('body', (0, 0, 0))
     body.box((-28, 0, -24), (28, 6.6, 10.4), case, name='slab',
-             top=[T(36, 23, 'CASIO', plate), T(28, 29, 'PV-1000', aqua), T(44, 12, 'POWER', 'base-1', tiny=True)],
+             top=[T(36, 23, 'CASIO', plate), T(28, 29, 'PV-1000', aqua), T(42, 12, 'POWER', 'base-1', tiny=True)],
              front=[R(23, 2, 10, 3, '#1A2440'), C(25.5, 3.5, 1.1, '#0A0A10'), C(30.5, 3.5, 1.1, '#0A0A10')],
              right=[R(17, 2, 7, 3, '#141416'), R(18, 2, 3, 3, '#4D5E7E')])
     ribs = lambda w, d: [VENTS(0, 1, w, d - 1, 'base-1.2', period=2)]
@@ -332,14 +339,17 @@ def pv1000(mid):
 
     c = m.clip('focused', 4.6)
     c.show(lamp, [(0.15, 4.45)], lamp.out)
+    # the grip is wide: it rides up a little as it tips, or its low edge would sink right through the collar
     c.curve(stick, 'rotation', 0.1, 1.4, _stir(24))
+    c.curve(stick, 'position', 0.1, 1.4, lambda u: (0, 0.6 * math.sin(math.pi * u), 0))
     c.wiggle(tj, 0.3, 1.2, amp=(3, 0, 3), cycles=2)
     for t in (1.55, 1.85):
         c.press(fire, t, depth=0.5, dur=0.18)
         c.hop(tj, t + 0.04, dur=0.3, height=1.2, squash=0.12)
-    c.pop(cart, 2.2, 1.0, (0, 13, 0), spin=(0, 360, 0))
+    c.pop(cart, 2.2, 1.0, (0, 13, 0))
+    c.turn(cart, 2.3, 0.8, (0, 360, 0))   # only once it's up out of the slot, clear of the deck in front of it
     c.squash(body, 3.2, 0.09, 0.4)
-    c.hop(tj, 3.35, dur=0.85, height=5, squash=0.2, spin=(0, 360, 0))
+    c.hop(tj, 3.35, dur=0.85, height=5, squash=0.12, spin=(0, 360, 0))   # widening more, it would reach the console
     c.wiggle(stick, 4.1, 0.5, amp=(10, 0, 0), cycles=2)
     return m
 
@@ -374,8 +384,9 @@ def othello_multivision(mid):
                                  ('s1', -15.8, -6.8, 6.1, 8.2), ('s2', -2.6, 6.2, 6.1, 8.2),
                                  ('pause', 14.6, 20.4, -2.4, -0.7)):
         body.box((x0, 8.5, z0), (x1, 9.2, z1), maroon, rim=False, name=f'key_{name}', top=[H(0, 0, 9, 'base+1')])
+    # the dome stays on the shell as the stick wobbles: tipped with it, its edges would sink into the shell
+    body.box((15.1, 8.5, 2.9), (20.5, 9.8, 8.3), stick_c, name='joy_dome', top=[F(0, 0, 5, 5, 'base-0.8')])
     joy = body.part('joy', (17.8, 8.5, 5.6))
-    joy.box((15.1, 8.5, 2.9), (20.5, 9.8, 8.3), stick_c, name='joy_dome', top=[F(0, 0, 5, 5, 'base-0.8')])
     joy.box((17.1, 9.8, 4.9), (18.5, 12.2, 6.3), stick_c, rim=False, name='joy_stick')
     joy.box((16.75, 12.2, 4.55), (18.85, 14.1, 6.65), '#141416', rim=False, name='joy_ball',
             top=[P(0, 0, '#4A4A50')])
@@ -435,7 +446,7 @@ def super_acan(mid):
     pad = m.part('pad', (-9, 0, 31), rot=(0, 12, 0))
     px, pz = -9, 31
     pad.box((px - 6, 0, pz - 4.4), (px + 6, 3.4, pz + 4.4), pad_c, name='pad_middle',
-            top=[R(2, 1, 8, 3, '#5A5C5D'), T(3, 1, 'ACAN', lavender, tiny=True), R(3, 6, 2, 1, '#2C2C2C'),
+            top=[R(0, 1, 12, 3, '#5A5C5D'), T('c', 1, 'ACAN', lavender, tiny=True), R(3, 6, 2, 1, '#2C2C2C'),
                  R(7, 6, 2, 1, '#2C2C2C')])
     for sx in (-1, 1):
         pad.box((px + sx * 6, 0, pz - 5.6), (px + sx * 11.9, 3.7, pz + 5.6), pad_c, name=f'pad_lobe{sx}')
@@ -461,6 +472,8 @@ def super_acan(mid):
     c.curve(dpad, 'rotation', 1.6, 1.3, lambda u: (10 * math.sin(4 * math.pi * u), 0, 10 * math.sin(2 * math.pi * u)))
     c.wiggle(pad, 1.7, 1.2, amp=(0, 4, 0), cycles=3)
     c.hop(pad, 3.15, dur=0.85, height=5, squash=0.2, spin=(0, 360, 0))
+    # out towards the player while it's in the air, so its lobes clear the console as it turns
+    c.curve(pad, 'position', 3.15 + 0.18 * 0.85, 0.5 * 0.85, lambda u: (0, 0, 4 * math.sin(math.pi * u)))
     return m
 
 
@@ -521,7 +534,7 @@ def vsmile(mid):
     for k, toe in enumerate(toes):
         c.press(toe, 0.25 + 0.2 * k, depth=0.4, dur=0.2)
     c.curve(stick, 'rotation', 0.6, 1.3, _stir(22))
-    c.hop(body, 1.95, dur=0.75, height=3, squash=0.28)
+    c.hop(body, 1.95, dur=0.75, height=3, squash=0.2)   # spreading more as it lands, its belly would reach the pad
     c.pop(cart, 2.5, 0.9, (0, 10, 0))
     c.wiggle(cart, 3.25, 0.6, amp=(0, 0, 14), cycles=2.5)
     c.press(restart, 3.45, depth=0.3)
@@ -549,8 +562,9 @@ def uzebox(mid):
     for x0, x1 in ((-15.5, -2.2), (2.4, 15.8)):
         body.box((x0, top, 3.2), (x1, top + 4.8, 10.2), black, name='port', front=port_face,
                  top=[H(1, 1, 11, 'base+1')])
-    body.box((-0.45, top, 3.06), (1.15, top + 2.56, 4.66), '#2F6E38', rim=False, name='led1',
-             top=[P(0, 0, 'base+1.5')])
+    led = body.part('led', (0.35, top, 3.86))
+    led.box((-0.45, top, 3.06), (1.15, top + 2.56, 4.66), '#2F6E38', rim=False, name='led1',
+            top=[P(0, 0, 'base+1.5')])
     lit = body.part('lit')
     lit.box((3.0, top + 0.1, 5.0), (4.8, top + 2.76, 6.8), '#5BE36B', rim=False, flat=ALL, name='led1_lit')
     mcu_top = [DOTS(0, 0, 17, 1, '#C9CACC', period=2), DOTS(0, -1, 17, 1, '#C9CACC', period=2),
@@ -604,6 +618,7 @@ def uzebox(mid):
     c = m.clip('focused', 4.4)
     c.press(power, 0.0, depth=0.35, dur=0.2)
     c.show(lit, [(0.2, 4.25)], (-3.55, 0, -2.04))
+    c.hide(led, [(0.2, 4.25)])   # the lit LED takes the dark one's place, rather than standing round it
     c.path(sd, 0.45, 1.5, [(0, 0, -7), (0, 9, -9), (0, 0, -7)])
     c.turn(sd, 0.85, 0.75, (-360, 0, 0))
     c.squash(body, 1.95, 0.05, 0.3)

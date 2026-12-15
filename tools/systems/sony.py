@@ -65,8 +65,9 @@ def psx(mid):
     body.box((-25, 8, -27), (-12, 11, 7), grey, name='pod_l', left=pod_fins,
              top=[C(6.5, 26.5, 3.4, 'base-1'), C(6.5, 18.5, 2.3, 'base-1'), P(10, 26, '#2E4A30')])
     body.box((12, 8, -27), (25, 11, 7), grey, name='pod_r', right=pod_fins, top=[C(6.5, 26.5, 3.4, 'base-1')])
-    # the round lid, as a cross of three boxes; its middle square is the highest, so its print covers the arms
-    lid = body.part('lid', (0, 8.02, -21.5))
+    # the round lid, as a cross of three boxes; its middle square is the highest, so its print covers the arms. It's
+    # hinged along its top's back edge: opened this wide about its bottom edge, its back would swing down into the base
+    lid = body.part('lid', (0, 10, -21.5))
     for i, (w, d, lift) in enumerate(((23, 9, 0.0), (9, 23, 0.01), (17, 17, 0.02))):
         top = ([T('c', 2, 'SONY', '#56565F'), P(7, 11, '#D0342C'), P(8, 11, '#F2C230'), P(7, 12, '#3AA64A'),
                 P(8, 12, '#2F5FD0')] if i == 2 else [H(1, 0, w - 2, 'base+0.8')])
@@ -78,18 +79,18 @@ def psx(mid):
     eject = parts.button(body, 'open', (16, 11.02, -3), (21, 11.6, 2), pale, top=[BTN(0, 0, 'base', 5)])
     lamp = parts.light(body, 'power_lamp', (-15, 11, -1), (-14, 11, 0), '#46FF6A', face='top')
 
-    # the first pad, the digital SCPH-1080, its cable end towards the console
-    pad = m.part('pad', (-14, 0, 19))
-    pad.box((-27, 0, 12), (-1, 3, 19), grey, name='pad_body',
+    # the first pad, the digital SCPH-1080, its cable end towards the console, far enough away for its spin in the hop
+    pad = m.part('pad', (-12, 0, 22))
+    pad.box((-25, 0, 15), (1, 3, 22), grey, name='pad_body',
             top=[H(10, 1, 6, 'base-0.8'), R(10, 4, 2, 1, '#5A5A62'), R(14, 4, 2, 1, '#5A5A62')])
-    pad.box((-27, 0, 19), (-19, 2.6, 26), grey, name='grip_l')
-    pad.box((-9, 0, 19), (-1, 2.6, 26), grey, name='grip_r')
-    pad.box((-26, 1, 11.3), (-21, 2.6, 12), '#8E8D8A', name='l1', rim=False)
-    pad.box((-7, 1, 11.3), (-2, 2.6, 12), '#8E8D8A', name='r1', rim=False)
-    dpad = parts.cross(pad, 'dpad', -23, 3, 15.5, size=5, h=0.5, colour='#5E5E66')
+    pad.box((-25, 0, 22), (-17, 2.6, 29), grey, name='grip_l')
+    pad.box((-7, 0, 22), (1, 2.6, 29), grey, name='grip_r')
+    pad.box((-24, 1, 14.3), (-19, 2.6, 15), '#8E8D8A', name='l1', rim=False)
+    pad.box((-5, 1, 14.3), (0, 2.6, 15), '#8E8D8A', name='r1', rim=False)
+    dpad = parts.cross(pad, 'dpad', -21, 3, 18.5, size=5, h=0.5, colour='#5E5E66')
     face = {}
-    for key, (x, z), col in (('triangle', (-5, 13.5), '#3AB06A'), ('circle', (-3, 15.5), '#E0405A'),
-                             ('cross', (-5, 17.5), '#5A82E0'), ('square', (-7, 15.5), '#E070C0')):
+    for key, (x, z), col in (('triangle', (-3, 16.5), '#3AB06A'), ('circle', (-1, 18.5), '#E0405A'),
+                             ('cross', (-3, 20.5), '#5A82E0'), ('square', (-5, 18.5), '#E070C0')):
         face[key] = parts.button(pad, key, (x - 0.75, 3, z - 0.75), (x + 0.75, 3.5, z + 0.75), col)
 
     c = m.clip('focused', 5.0)
@@ -330,9 +331,10 @@ def ps5(mid):
     c.swing(wings[-1], 0.9, 1.1, (0, 0, 10), hold=0.15)
     c.swing(wings[1], 0.9, 1.1, (0, 0, -10), hold=0.15)
     c.wiggle(pad['stick_l'], 0.95, 0.9, amp=(14, 0, 0), cycles=2)
-    c.tween(blu, 'position', 2.1, 0.35, (0, 0, 13), ease='out')
+    # all the way out of the slot before it spins, or its back half would swing into the wing and the core
+    c.tween(blu, 'position', 2.1, 0.35, (0, 0, 15), ease='out')
     c.pop(blu, 2.45, 0.8, (0, 4, 0), spin=(0, 360, 0))
-    c.tween(blu, 'position', 3.3, 0.35, (0, 0, -13), ease='in')
+    c.tween(blu, 'position', 3.3, 0.35, (0, 0, -15), ease='in')
     c.squash(stand, 3.65, 0.08, 0.4)
     c.presses(pad['cross'], (3.75, 4.0), depth=0.35)
     c.press(pad['triangle'], 3.9, depth=0.35)

@@ -5,3 +5,5 @@
 *.toml text eol=lf
 *.md text eol=lf
 *.py text eol=lf
+*.ttf binary
+*.mp4 binary

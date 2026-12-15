@@ -4,7 +4,7 @@ made-up games' screens) are collections.py's too."""
 import math
 
 from craft import (TABLE, UPRIGHT, EMBLEM, DESK, BTN, C, DIAG, DOTS, DPAD, GRAD, H, KEYS, P, R, SLOT, STRIPES, T, V,
-                   VENTS, WOOD, Model, parts, shade)
+                   VENTS, WOOD, Model, PICTURE, font, parts, shade, video)
 from craft.motion import inout
 from systems import card
 
@@ -161,44 +161,66 @@ def cylinder(part, cx, y, cz, r, h, colour, paint=None, faces=('front', 'right',
 
 
 # -- made-up games' screens --------------------------------------------------------------------------------------------
-def GAME(x, y, w, h, kind, pal):
+def GAME(x, y, w, h, kind, pal, screen=False):
     """A made-up game's picture in a palette (darkest first): 'platform' (a sky, a cloud, ledges, coins, a bush and
     the ground), 'shooter' (stars, a row of invaders of our own and a ship), 'maze' (a top-down room, its walls, a chest
-    and a key), 'blocks' (a well of falling blocks) or 'road' (a road running away to the hills)."""
+    and a key), 'blocks' (a well of falling blocks) or 'road' (a road running away to the hills). screen: it's on a
+    screen, which plays (craft.video) while the card is focused; on a label or a box it stays still."""
+    scene = SCENES_OF_OUR_OWN[kind]
+
+    def painter(cv, t, length):
+        scene(cv, 0, 0, w, h, [cv.col(c) for c in pal], t, length)
+    painter.moves = True
+
     def paint(cv):
         X, Y = cv.X(x, w), cv.Y(y, h)
-        SCENES_OF_OUR_OWN[kind](cv, X, Y, w, h, [cv.col(c) for c in pal])
+        scene(cv, X, Y, w, h, [cv.col(c) for c in pal])
+        if screen:
+            video.register(cv, X, Y, w, h, painter)
     return paint
 
 
-def _platform(cv, x, y, w, h, p):
+# Each paints its picture at rest and, while its screen plays (t seconds into a clip of length seconds), moves a
+# little, ending where it began (video.loop_shift, video.blink).
+def _platform(cv, x, y, w, h, p, t=0.0, length=0.0):
+    """A platform game: a sky, a cloud, two ledges with coins, a bush and the ground; while it plays, the cloud
+    drifts, the ground runs under the player and a coin twinkles."""
     dark, sky, cloud, ground, top, coin = p[0], p[1], p[2], p[3], p[4], p[5]
     cv.rect(x, y, w, h, sky)
-    cv.rect(x + 2, y + 2, 4, 1, cloud)
-    cv.rect(x + 3, y + 1, 2, 1, cloud)
+    c = video.loop_shift(t, length, w, 1.5)
+    for dx, dy, n in ((2, 2, 4), (3, 1, 2)):
+        for k in range(n):
+            cv.put(x + (dx + k - c) % w, y + dy, cloud)
     gy = y + h - 3
     cv.rect(x, gy, w, 3, ground)
     cv.rect(x, gy, w, 1, top)
-    for i in range(x + 1, x + w, 3):
-        cv.put(i, gy + 2, dark)
+    s = video.loop_shift(t, length, 3, 4.0)
+    for i in range(x + 1 - s, x + w, 3):
+        if i >= x:
+            cv.put(i, gy + 2, dark)
     # two ledges, low on the left and high on the right, so a square screen never makes a face of them
     n = max(3, w // 4)
     for lx, ly in ((x + 1, gy - 4), (x + w - n - 1, y + h // 2 - 2)):
         cv.rect(lx, ly, n, 1, top)
         cv.rect(lx, ly + 1, n, 1, ground)
+    twinkle = not video.blink(t, length, 0.6)
     for k in range(3):
-        cv.put(x + w - n - 1 + 2 * k, y + h // 2 - 4 - (k == 1), coin)
+        cv.put(x + w - n - 1 + 2 * k, y + h // 2 - 4 - (k == 1), top if twinkle and k == 1 else coin)
     cv.rect(x + w // 2, gy - 1, 3, 1, top)
     cv.put(x + w // 2 + 1, gy - 2, top)
 
 
-def _shooter(cv, x, y, w, h, p):
+def _shooter(cv, x, y, w, h, p, t=0.0, length=0.0):
+    """A shooter: stars, a row of invaders of our own and the ship; while it plays, the stars stream down, the
+    invaders step from side to side and the ship's shots rise."""
     dark, star, foe, foe2, ship, shot = p[0], p[1], p[2], p[3], p[4], p[5]
     cv.rect(x, y, w, h, dark)
+    s = video.loop_shift(t, length, h, 4.0)
     for k in range(w * h // 12):
-        cv.put(x + (k * 37 + 5) % w, y + (k * 53 + 3) % h, star)
+        cv.put(x + (k * 37 + 5) % w, y + ((k * 53 + 3) + s) % h, star)
+    step = (0, 1, 0, -1)[int(4 * t * max(1, round(length / 1.6)) / length) % 4] if length else 0
     for k in range(max(1, (w - 2) // 5)):
-        fx, fy = x + 2 + 5 * k, y + 2
+        fx, fy = x + 2 + 5 * k + step, y + 2
         col = foe if k % 2 == 0 else foe2
         cv.put(fx, fy, col)
         cv.put(fx + 2, fy, col)
@@ -207,11 +229,13 @@ def _shooter(cv, x, y, w, h, p):
     sx = x + w // 2 - 1
     cv.rect(sx, y + h - 3, 3, 2, ship)
     cv.put(sx + 1, y + h - 4, ship)
-    cv.put(sx + 1, y + h - 7, shot)
-    cv.put(sx + 1, y + h - 9, shot)
+    up = video.loop_shift(t, length, 4, 8.0)
+    for gap in (7, 9):
+        cv.put(sx + 1, y + h - gap - up, shot)
 
 
-def _maze(cv, x, y, w, h, p):
+def _maze(cv, x, y, w, h, p, t=0.0, length=0.0):
+    """A top-down room: its walls, a chest and a key, which glints while it plays."""
     dark, floor, wall, chest, key, mark = p[0], p[1], p[2], p[3], p[4], p[5]
     cv.rect(x, y, w, h, floor)
     for j in range(y + 1, y + h, 3):
@@ -225,25 +249,32 @@ def _maze(cv, x, y, w, h, p):
     cv.rect(x + w // 2 - 2, y + h // 2 - 1, 4, 1, wall)
     cv.rect(x + 3, y + 3, 3, 2, chest)
     cv.put(x + 4, y + 4, dark)
-    cv.rect(x + w - 5, y + h - 6, 2, 1, key)
+    cv.rect(x + w - 5, y + h - 6, 2, 1, key if video.blink(t, length, 0.7) else shade(key, 1.5))
     cv.put(x + w - 6, y + h - 6, mark)
 
 
-def _blocks(cv, x, y, w, h, p):
+def _blocks(cv, x, y, w, h, p, t=0.0, length=0.0):
+    """A well of fallen blocks and a piece at the top, which falls while it plays, the next appearing at the top
+    as it lands."""
     dark, wall = p[0], p[1]
     cv.rect(x, y, w, h, dark)
     cv.rect(x, y, 1, h, wall)
     cv.rect(x + w - 1, y, 1, h, wall)
     cols = p[2:]
+    tops = {}
     for i in range(1, w - 1):
         stack = int(h * 0.25 + (noise(i, 3) * h * 0.3))
+        tops[i] = y + h - stack
         for j in range(stack):
             cv.put(x + i, y + h - 1 - j, cols[(i // 2 + j // 2) % len(cols)])
-    cv.rect(x + w // 2 - 1, y + 2, 3, 1, cols[0])
-    cv.put(x + w // 2, y + 3, cols[0])
+    floor = min(tops.get(i, y + h) for i in (w // 2 - 1, w // 2, w // 2 + 1)) - 2   # the piece's top row on landing
+    fall = video.loop_shift(t, length, max(1, floor - (y + 2)), 3.0)
+    cv.rect(x + w // 2 - 1, y + 2 + fall, 3, 1, cols[0])
+    cv.put(x + w // 2, y + 3 + fall, cols[0])
 
 
-def _road(cv, x, y, w, h, p):
+def _road(cv, x, y, w, h, p, t=0.0, length=0.0):
+    """A road running away to the hills, its centre line rushing towards the player while it plays."""
     dark, sky, hill, grass, road, line = p[0], p[1], p[2], p[3], p[4], p[5]
     hy = y + h // 3
     cv.rect(x, y, w, hy - y, sky)
@@ -251,10 +282,11 @@ def _road(cv, x, y, w, h, p):
         bump = int(2 + 1.5 * math.sin(i * 0.7))
         cv.rect(x + i, hy - bump, 1, bump, hill)
     cv.rect(x, hy, w, y + h - hy, grass)
+    s = video.loop_shift(t, length, 3, 6.0)
     for j in range(hy, y + h):
         half = 1 + (j - hy) * (w // 2) // max(1, y + h - hy)
         cv.rect(x + w // 2 - half, j, 2 * half, 1, road)
-        if (j - hy) % 3 == 1:
+        if (j - hy - s) % 3 == 1:
             cv.put(x + w // 2, j, line)
     cv.rect(x + w // 2 - 2, y + h - 3, 4, 2, dark)
 
@@ -419,14 +451,23 @@ def doom(mid):
         c.hop(l, 0.15 + 0.24 * k, dur=0.62, height=8, squash=0.22)
     c.squash(base, 0.62, 0.06, 0.3)
     c.squash(base, 1.08, 0.06, 0.3)
+    turn = lambda u: 2 * math.pi * inout(u)   # a hop's turn over its air time
+    half = len(glyphs['D']) / 2
     for k, l in enumerate(letters):
         c.curve(l, 'scale', 1.85, 0.3, lambda u: (0.12 * math.sin(math.pi * u), -0.2 * math.sin(math.pi * u),
                                                   0.12 * math.sin(math.pi * u)))
-        c.hop(l, 2.15, dur=0.9, height=13, squash=0.28, spin=(360, 0, 0) if k in (0, 3) else None)
+        # a squash any bigger on landing spreads the letters into each other
+        c.hop(l, 2.15, dur=0.9, height=13, squash=0.24, spin=(360, 0, 0) if k in (0, 3) else None)
+        if k in (0, 3):
+            # somersaults about the letter's middle (held still as the hop turns it), not its foot, which would
+            # swing the letter down through the plinth; the hop's air time is 0.18 to 0.68 of it
+            c.curve(l, 'position', 2.15 + 0.18 * 0.9, 0.5 * 0.9,
+                    lambda u: (0, half * (1 - math.cos(turn(u))), -half * math.sin(turn(u))))
     c.squash(base, 2.78, 0.14, 0.45)
     c.shake(base, 2.78, 0.5, amp=(0.7, 0, 0.3))
     for k, l in enumerate(letters):
-        c.wiggle(l, 3.25 + 0.08 * k, 0.8, amp=(0, 0, 7 if k % 2 else -7), cycles=2)
+        # neighbours rock towards each other in turn, far enough for their tops only just to meet
+        c.wiggle(l, 3.25 + 0.08 * k, 0.8, amp=(0, 0, 4 if k % 2 else -4), cycles=2)
     return m
 
 
@@ -466,14 +507,16 @@ def quake(mid):
     c.show(crack, [(0.5, 2.9)], (0, 0, 0.46))
     hops = (0.45, 0.8, 0.62, 1.05, 0.9, 1.35, 1.6, 1.25, 1.75, 1.5)
     for k, l in enumerate(letters):
-        c.wiggle(l, 0.3 + 0.05 * k, 2.0, amp=(0, 0, 9 if k % 2 else -9), cycles=5)
+        # neighbours rock against each other, far enough for their tops only just to meet
+        c.wiggle(l, 0.3 + 0.05 * k, 2.0, amp=(0, 0, 4 if k % 2 else -4), cycles=5)
         c.hop(l, hops[k], dur=0.4, height=2.5, squash=0.1)
         c.hop(l, hops[k + 5], dur=0.4, height=2, squash=0.1)
     for k, l in enumerate(letters):
         c.hop(l, 2.45, dur=0.9 + 0.12 * k, height=10, squash=0.25)
     c.squash(slab, 2.5, 0.1, 0.35)
     c.squash(slab, 3.3, 0.08, 0.4)
-    c.wiggle(slab, 3.6, 0.8, amp=(0, 0, 2), cycles=2)
+    # any further and the slab's ends rise into the feet of the letters standing on them
+    c.wiggle(slab, 3.6, 0.8, amp=(0, 0, 1.7), cycles=2)
     return m
 
 
@@ -574,16 +617,18 @@ def solarus(mid):
         d = max(abs(x), abs(y - cy), math.hypot(x, y - cy) * 0.75)
         return '#FFD040' if d < 18 else '#FFB020' if d < 21 else '#F48A14'
     disc = blocks(sun, 'disc', disc_rows(13), {'#': '#F5A623'}, -13, cy + 13, -3, 6, paint=glow, pivot=(0, cy, 0))
+    # the two rings lie one behind the other, so turning opposite ways their rays pass and never cut through each other
     ra = blocks(sun, 'rays', ray_rows(46, ((15, 18, 3), (18, 21, 2), (21, 23, 1))), {'#': '#F7A51E'}, -23, cy + 23,
-                -2, 4, paint=ray, pivot=(0, cy, 0))
+                0, 2, paint=ray, pivot=(0, cy, 0))
     rb = sun.part('rays2', (0, cy, 0), rot=(0, 0, 45))
-    add_blocks(rb, ray_rows(40, ((15, 18, 2), (18, 20, 1))), {'#': '#F7A51E'}, -20, cy + 20, -1.5, 3, paint=ray)
+    add_blocks(rb, ray_rows(40, ((15, 18, 2), (18, 20, 1))), {'#': '#F7A51E'}, -20, cy + 20, -2, 1.95, paint=ray)
 
     c = m.clip('focused', 4.2)
     c.hop(sun, 0.05, dur=1.25, height=6, squash=0.2)
     c.turn(ra, 0.55, 2.3, (0, 0, -360))
     c.turn(rb, 0.65, 2.3, (0, 0, 360))
-    for t, k in ((1.45, 0.14), (2.05, 0.1)):
+    # pulses any bigger would push the disc's edge into the rays' inner ends
+    for t, k in ((1.45, 0.12), (2.05, 0.1)):
         c.curve(disc, 'scale', t, 0.5, lambda u, k=k: (k * math.sin(math.pi * u),) * 3)
     c.curve(ra, 'scale', 2.8, 0.6, lambda u: (0.18 * math.sin(math.pi * u), 0.18 * math.sin(math.pi * u), 0))
     c.curve(rb, 'scale', 2.95, 0.6, lambda u: (0.18 * math.sin(math.pi * u), 0.18 * math.sin(math.pi * u), 0))
@@ -716,7 +761,8 @@ def mess(mid):
     tv = console.part('tv', (0, 11, 0), rot=(0, -8, 0))
     tv.box((-10, 11, -2), (10, 25, 6), '#7A4A26', name='tv_front',
            front=[WOOD(0, 0, 20, 14, '#7A4A26'), R(1, 1, 15, 12, '#2A2622'),
-                  GAME(2, 2, 13, 10, 'shooter', ('#0A0820', '#C8D0FF', '#FF5A8A', '#5AE0FF', '#FFE04A', '#FFFFFF')),
+                  GAME(2, 2, 13, 10, 'shooter', ('#0A0820', '#C8D0FF', '#FF5A8A', '#5AE0FF', '#FFE04A', '#FFFFFF'),
+                       screen=True),
                   R(17, 2, 2, 2, '#C8B48A'), R(17, 5, 2, 2, '#C8B48A'), VENTS(17, 9, 2, 4, '#3A2416', period=2)],
            right=[WOOD(0, 0, 8, 14, '#7A4A26')], top=[WOOD(0, 0, 20, 8, '#8A5630')])
     tv.box((-8, 13, -9), (8, 23, -2), '#5A3A20', name='tv_back')
@@ -850,8 +896,9 @@ def chailove(mid):
     spoon.box((-0.6, 8, -0.6), (0.6, 24, 0.6), '#C8CCD2', rot=(0, 0, -24), origin=(0, 8, 0), rim=False,
               name='spoon_handle')
     steam = cup.part('steam', (-4, top + 4, -2))
+    # beating about a point a little below its middle, so its tip hardly presses into the wisp it rises from
     heart = sprite(steam, 'heart', HEART, {'#': '#FFE2EA'}, -8.5, top + 15, -3, depth=1.5,
-                   pivot=(-4, top + 11, -2.25))
+                   pivot=(-4, top + 10, -2.25))
     curl = sprite(steam, 'curl', WISP, {'#': '#F2EEF2'}, -5, top + 7, -3, depth=1.5)
 
     c = m.clip('focused', 4.4)
@@ -1047,7 +1094,8 @@ def fpinball(mid):
     c = m.clip('focused', 4.8)
     c.tween(plunger, 'position', 0.1, 0.45, (0, 0, 2.6), ease='in')
     c.tween(plunger, 'position', 0.55, 0.1, (0, 0, -2.6), ease='out_back')
-    route = [(0, 0, -34), (-5, 0, -37), (-12, 0, -30), (-15, 0, -26), (-8, 0, -28), (-12, 0, -21), (-16, 0, -5),
+    # up the lane and across the top in front of the backbox, which stands on the playfield's far end
+    route = [(0, 0, -31.4), (-5, 0, -31.4), (-12, 0, -30), (-15, 0, -26), (-8, 0, -28), (-12, 0, -21), (-16, 0, -5),
              (-11, 0, -22), (-6, 0, -12), (-8, 0, -3), (-2, 0, 0)]
     seg = 3.7 / (len(route) + 1)
     c.path(ball, 0.65, 3.7, route)
@@ -1099,7 +1147,8 @@ def vpinball(mid):
 
     c = m.clip('focused', 4.4)
     c.swing(left, 0.2, 0.4, (0, 48, 0), ease_out='out')
-    c.path(ball, 0.25, 2.6, [(2.5, 0, -11), (10, 0, -8), (8.8, 0, 0.7), (4, 0, -8)])
+    # the ball goes up to the bumper's skirt, not into it, and the bumper's kick only just touches it
+    c.path(ball, 0.25, 2.6, [(2.5, 0, -8.7), (10, 0, -8), (8.8, 0, 0.7), (4, 0, -8)])
     c.squash(bumper, 0.75, 0.25, 0.35)
     # the lit cap waits just inside the cap: a held step of its scale brings it out through it
     c.step(glow, 'scale', 0.75, (1.12, 1.12, 1.12))
@@ -1122,10 +1171,29 @@ def zmachine(mid):
     desk = m.part('desk', (0, 0, 0))
     term = desk.part('terminal', (-5, 0, 0))
     term.box((-19, 0, -13), (9, 7, 3), '#CFC6AE', name='stand', front=[H(2, 3, 24, 'base-1')])
+    dark_at, typing, enter, rest_at = 0.62, 0.85, 1.95, 4.3   # the lantern out, the keys, the return key (below)
+
+    def screen(x, y, w, h, t=0.0, length=0.0):
+        """The adventure's prose in amber at rest; while it plays, the game answering the lantern going out, the
+        player typing LIGHT a letter at every other key, and the answer as the lantern lights again; the prose of
+        rest by the clip's end. Each new line scrolls the others up."""
+        prose, command = '#FFB028', '#FFD070'
+        lines = [('YOU SEE', prose), ('A LAMP.', prose), ('>GET IT', command)]
+        if length and dark_at <= t < rest_at:
+            lines = lines[1:] + [('DARK!', prose)]
+        if length and typing <= t < rest_at:
+            typed = sum(1 for k in range(0, 9, 2) if t >= typing + 0.11 * k)
+            lines = lines[1:] + [('>' + 'LIGHT'[:typed], command)]
+        if length and enter <= t < rest_at:
+            lines = lines[1:] + [('GLOWS.', prose)]
+        ops = [R(x, y, w, h, '#14100A')] + [T(x, y + 1 + 6 * k, text, col) for k, (text, col) in enumerate(lines)]
+        if length and typing <= t < enter and video.blink(t, length, 0.5):
+            ops.append(R(x + font.measure(lines[-1][0]) + 1, y + 13, 3, 5, command))
+        return ops
+    screen.moves = True
+
     term.box((-21, 7, -12), (11, 31, 4), case, name='monitor',
-             front=[R(2, 2, 28, 20, dark), R(3, 3, 26, 18, '#14100A'),
-                    T(3, 4, 'YOU SEE', '#FFB028'), T(3, 10, 'A LAMP.', '#FFB028'), T(3, 16, '>GET IT', '#FFD070'),
-                    H(2, 23, 6, 'base-1')],
+             front=[R(2, 2, 28, 20, dark), PICTURE(3, 3, 26, 18, screen), H(2, 23, 6, 'base-1')],
              right=[VENTS(3, 4, 10, 14, 'base-1', period=2, vertical=True)], top=[VENTS(4, 3, 24, 8, 'base-0.8')])
     term.box((-17, 9, -20), (7, 29, -12), '#CFC6AE', name='monitor_back')
     keys = parts.keyboard(desk, 'keyboard', -5, 0, 13, 32, 10, case, keys='#5A5650', gap='#2E2A26', h=2.5, back_h=3.5)
@@ -1151,8 +1219,8 @@ def zmachine(mid):
     for t, s in ((0.25, 0.9), (0.33, 1.0), (0.42, 0.9), (0.5, 1.0), (0.6, 0.9), (2.05, 1.0)):
         c.step(glow, 'scale', t, (s, s, s))
     for k in range(9):
-        c.press(keys, 0.85 + 0.11 * k, depth=0.3, dur=0.09)
-    c.press(keys, 1.95, depth=0.5, dur=0.14)
+        c.press(keys, typing + 0.11 * k, depth=0.3, dur=0.09)
+    c.press(keys, enter, depth=0.5, dur=0.14)
     c.hop(term, 1.98, dur=0.45, height=1.5, squash=0.08)
     c.hop(lantern, 2.05, dur=0.7, height=5, squash=0.2)
     c.wiggle(lantern, 2.8, 1.2, amp=(0, 0, 9), cycles=2)
@@ -1180,7 +1248,8 @@ def pico8(mid):
     for sx in (-1, 1):
         console.blk(sx * 14, 0, 0, 4, 2, 12, p[0], rim=False, name=f'foot{sx}')
     console.box((-18, 2, -9), (18, 26, 9), p[1], name='console_body',
-                front=[R(1, 2, 20, 20, p[0]), GAME(2, 3, 18, 18, 'platform', (p[0], p[12], p[7], p[4], p[11], p[10])),
+                front=[R(1, 2, 20, 20, p[0]),
+                       GAME(2, 3, 18, 18, 'platform', (p[0], p[12], p[7], p[4], p[11], p[10]), screen=True),
                        R(22, 15, 12, 7, p[0]), T(23, 16, 'P8', p[8]), P(31, 16, p[11]), P(31, 18, p[8])],
                 top=[T(3, 3, 'PICO-8', p[8]), SLOT(11, 7, 14, 4), H(2, 15, 32, p[13])],
                 right=[VENTS(3, 4, 12, 14, 'base-1', period=2, vertical=True)])
@@ -1229,7 +1298,7 @@ def tic80(mid):
         computer.blk(sx * 11, 0, -3, 5, 3, 10, p[8], rim=False, name=f'foot{sx}')
     computer.box((-17, 3, -10), (17, 29, 4), p[10], name='computer_body',
                  front=[R(0, 0, 34, 3, p[8]), R(0, 23, 34, 3, p[8]), R(2, 4, 30, 18, p[0]),
-                        GAME(3, 5, 28, 16, 'maze', (p[0], p[7], p[9], p[3], p[4], p[12]))],
+                        GAME(3, 5, 28, 16, 'maze', (p[0], p[7], p[9], p[3], p[4], p[12]), screen=True)],
                  right=[R(0, 0, 14, 3, p[8]), R(0, 23, 14, 3, p[8]), SLOT(4, 9, 6, 8)],
                  top=[R(0, 0, 34, 14, p[8]), T('c', 6, 'TIC-80', p[12]), H(2, 2, 30, p[15])],
                  back=[R(0, 0, 34, 26, p[9])])
@@ -1261,7 +1330,8 @@ def wasm4(mid):
     p = WASM4
     hand = m.part('handheld', (0, 0, 0))
     hand.box((-12, 0, -3), (12, 40, 3), body_c, name='body_mid',
-             front=[R(2, 2, 20, 20, bezel), GAME(3, 3, 18, 18, 'platform', (p[0], p[3], p[2], p[1], p[0], p[1])),
+             front=[R(2, 2, 20, 20, bezel),
+                    GAME(3, 3, 18, 18, 'platform', (p[0], p[3], p[2], p[1], p[0], p[1]), screen=True),
                     T('c', 24, 'WASM-4', ctrl)],
              back=[T('c', 6, 'WASM-4', shade(body_c, -1)), VENTS(4, 26, 16, 6, 'base-1')])
     for sx in (-1, 1):
@@ -1304,7 +1374,8 @@ def lowresnx(mid):
         hand.box((x0, 3, -4), (x1, 23, 4), grey, name=f'grip{sx}', front=[H(0, 21, 4, teal)] if sx else [])
     panel = hand.part('panel', (0, 13, 4.6))
     panel.box((-12, 2, 4), (12, 24, 5.4), dark, name='panel_face',
-              front=[R(2, 2, 20, 15, '#0A0A0A'), GAME(3, 3, 18, 13, 'road', (p[0], p[4], p[6], p[1], p[0], p[3])),
+              front=[R(2, 2, 20, 15, '#0A0A0A'),
+                     GAME(3, 3, 18, 13, 'road', (p[0], p[4], p[6], p[1], p[0], p[3]), screen=True),
                      T('c', 17, 'NX', '#C6C6C6')])
     car = parts.pixels(panel, 'car', ['.##.', '####', '#..#'], {'#': p[5]}, -2, 9.5, 5.4)
 

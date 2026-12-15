@@ -8,7 +8,7 @@ cabinet adds its dash, wheel, pedals and seat.
 """
 import math
 
-from craft import F, H, P, R, V, VENTS, parts
+from craft import F, H, P, R, V, VENTS, parts, video
 from craft.colour import mix, rgb, shade
 from craft.font import measure, pixels as glyph_pixels
 from craft.paint import FACE_TINT, RIM, SCENES as KIT_SCENES, SPRITES
@@ -39,8 +39,18 @@ def DIM(k=-1.8):
 
 
 def SCR(scene, **kw):
-    """A screen's whole face, painted by scene(cv, w, h, **kw)."""
-    return lambda cv: scene(cv, cv.w, cv.h, **kw)
+    """A screen's whole face, painted by scene(cv, w, h, **kw): it plays while the card is focused (craft.video) if
+    the scene moves (marked by video.moving: it takes t and length)."""
+    moves = getattr(scene, 'moves', False)
+
+    def painter(cv, t, length):
+        scene(cv, cv.w, cv.h, **(dict(kw, t=t, length=length) if moves else kw))
+    painter.moves = moves
+
+    def paint(cv):
+        scene(cv, cv.w, cv.h, **kw)
+        video.register(cv, 0, 0, cv.w, cv.h, painter)
+    return paint
 
 
 def CHECKS(colour, size=2):
@@ -184,31 +194,42 @@ def _sky(cv, w, h, top, bottom, rows=None):
         cv.rect(0, j, w, 1, mix(top, bottom, j / max(1, rows - 1)))
 
 
-def _bars(cv, w, fill='#F6D23A', back='#C02A20'):
-    """A fighting game's two health bars across the top, the timer between them."""
+def _bars(cv, w, fill='#F6D23A', back='#C02A20', hurt=0):
+    """A fighting game's two health bars across the top, the timer between them; hurt pixels of the second bar's
+    health gone."""
     n = w // 2 - 3
     cv.rect(1, 1, n, 1, back)
     cv.rect(1, 1, n - 2, 1, fill)
     cv.rect(w - 1 - n, 1, n, 1, back)
-    cv.rect(w + 1 - n, 1, n - 2, 1, fill)
+    if n - 2 - hurt > 0:
+        cv.rect(w + 1 - n + hurt, 1, n - 2 - hurt, 1, fill)
     cv.rect(w // 2 - 1, 0, 2, 3, '#F4F4F4')
 
 
-def sc_ocean(cv, w, h):
-    """Under the sea: water darkening downwards, shafts of light, weed on a sandy floor, a sunken chest."""
+# Each takes t and length (seconds into a clip of length seconds, 0 at rest: the picture the glass shows) and, while
+# the card is focused, moves a little, ending where it began (video.loop_shift and video.blink).
+@video.moving
+def sc_ocean(cv, w, h, t=0.0, length=0.0):
+    """Under the sea: water darkening downwards, shafts of light, weed on a sandy floor, a sunken chest; the shafts
+    drift and the weed sways."""
     _sky(cv, w, h, '#58C0EC', '#0C3070')
-    for k in range(1, w, 7):
+    s = video.loop_shift(t, length, 7, 1.5)
+    for k in range(1 - s, w + 7, 7):
         for j in range(h // 2):
-            cv.rect(k + j // 3, j, 1, 1, mix(cv.get(k + j // 3, j), (230, 250, 255), 0.3))
+            x = k + j // 3
+            if 0 <= x < w:
+                cv.put(x, j, mix(cv.get(x, j), (230, 250, 255), 0.3))
     cv.rect(0, h - 2, w, 2, '#D6BA78')
+    sway = 0 if video.blink(t, length, 0.9) else 1
     for k in range(1, w - 6, 3):
-        cv.rect(k, h - 3 - k % 3, 1, 1 + k % 3, '#2E9A4A')
+        cv.rect(k, h - 3 - (k + sway) % 3, 1, 1 + (k + sway) % 3, '#2E9A4A')
     cv.rect(w - 5, h - 4, 3, 2, '#8A5424')
     cv.rect(w - 5, h - 4, 3, 1, '#C08A3A')
 
 
-def sc_west(cv, w, h):
-    """A western street at noon: a hot sky, a saloon and a store, a dusty road."""
+@video.moving
+def sc_west(cv, w, h, t=0.0, length=0.0):
+    """A western street at noon: a hot sky, a saloon and a store, a dusty road; a tumbleweed rolls through."""
     _sky(cv, w, h, '#F4A048', '#F8D890', h - 3)
     cv.rect(0, h - 3, w, 3, '#C48A50')
     cv.rect(0, h - 3, w, 1, '#A86E3A')
@@ -222,23 +243,38 @@ def sc_west(cv, w, h):
     cv.rect(w - 4, 7, 2, 2, '#2A160A')
     cv.rect(w // 2 + 1, h - 5, 1, 2, '#3A7A3A')
     cv.rect(w // 2, h - 4, 3, 1, '#3A7A3A')
+    if length and 0.2 < t / length < 0.8:
+        x = round(w + 1 - (w + 3) * (t / length - 0.2) / 0.6)
+        hop = 1 if int(t * 6) % 2 else 0
+        for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            cv.put(x + dx, h - 4 - hop + dy, cv.col('#9A6A30'))
 
 
-def sc_flight(cv, w, h):
-    """Flying low over the sea: a deep sky, clouds, an island on the horizon, the sea."""
+@video.moving
+def sc_flight(cv, w, h, t=0.0, length=0.0):
+    """Flying low over the sea: a deep sky, clouds, an island on the horizon, the sea; the clouds and the waves go
+    by."""
     _sky(cv, w, h, '#2A5ACC', '#9AD0F4', h - 4)
     cv.rect(0, h - 4, w, 4, '#1A4A9A')
-    for k in range(0, w, 3):
-        cv.rect(k, h - 3 + k % 2, 2, 1, '#3A78C8')
+    s = video.loop_shift(t, length, 6, 4.0)
+    for k in range(-s, w, 3):
+        for i in range(2):
+            if 0 <= k + i < w:
+                cv.put(k + i, h - 3 + (k + s) % 2, cv.col('#3A78C8'))
     cv.rect(w - 7, h - 5, 5, 1, '#3A8A3A')
     cv.rect(w - 6, h - 6, 3, 1, '#4AA04A')
+    c = video.loop_shift(t, length, w, 2.0)
     for x, y, n in ((2, 2, 5), (w - 9, 4, 6), (5, 6, 3)):
-        cv.rect(x, y, n, 1, '#F4F8FF')
-        cv.rect(x + 1, y - 1, n - 2, 1, '#FFFFFF')
+        for i in range(n):
+            cv.put((x + i - c) % w, y, cv.col('#F4F8FF'))
+        for i in range(n - 2):
+            cv.put((x + 1 + i - c) % w, y - 1, cv.col('#FFFFFF'))
 
 
-def sc_fight(cv, w, h):
-    """A fighting game's stage: a temple under a blue sky, a wooden floor, the health bars."""
+@video.moving
+def sc_fight(cv, w, h, t=0.0, length=0.0):
+    """A fighting game's stage: a temple under a blue sky, a wooden floor, the health bars; the second fighter's bar
+    runs down as the round goes on, and is full again by the next."""
     _sky(cv, w, h, '#6EC0F4', '#E4F2FA', h - 3)
     cv.rect(0, h - 6, w, 3, '#9AB4CC')
     c = w // 2
@@ -249,64 +285,96 @@ def sc_fight(cv, w, h):
     cv.rect(0, h - 3, w, 3, '#B07040')
     for k in range(1, w, 4):
         cv.rect(k, h - 2, 2, 1, '#8A5230')
-    _bars(cv, w)
+    _bars(cv, w, hurt=_hurt(t, length, w))
 
 
-def sc_brawl(cv, w, h):
-    """A street brawler at night: a moon over the rooftops, lit windows, a neon sign, the pavement."""
+def _hurt(t, length, w):
+    """How many pixels of the second fighter's health bar the round has taken by t: two at each of three hits, then
+    the bar full again for the next round; none at rest."""
+    if not length:
+        return 0
+    u = t / length
+    hits = sum(1 for at in (0.3, 0.5, 0.7) if u >= at)
+    return 0 if u >= 0.9 else min(w // 2 - 5, 2 * hits)
+
+
+@video.moving
+def sc_brawl(cv, w, h, t=0.0, length=0.0):
+    """A street brawler at night: a moon over the rooftops, lit windows, a neon sign, the pavement; windows go on
+    and off and the sign flickers."""
     _sky(cv, w, h, '#0C0C2C', '#3A2A5C', h - 3)
     cv.disc(w - 3.5, 2.5, 1.5, '#F4EEC8')
+    flip = not video.blink(t, length, 1.2)
     for x0, top, wd in ((0, 4, 5), (5, 6, 4), (9, 3, 4), (13, 5, 5)):
         cv.rect(x0, top, wd, h - 3 - top, '#1C1A30')
         for y in range(top + 1, h - 4, 2):
             for x in range(x0 + 1, min(w, x0 + wd - 1), 2):
-                if (x * 3 + y) % 4:
+                lit = (x * 3 + y) % 4 != 0
+                if lit != (flip and (x + y) % 5 == 0):
                     cv.rect(x, y, 1, 1, '#F2C040')
-    cv.rect(6, 7, 3, 1, '#FF4AA8')
+    if video.blink(t, length, 0.5):
+        cv.rect(6, 7, 3, 1, '#FF4AA8')
     cv.rect(0, h - 3, w, 3, '#4A4A56')
     cv.rect(0, h - 3, w, 1, '#8A8A96')
 
 
-def sc_ninja(cv, w, h):
-    """A ninja game at sunset: a great red sun, a pagoda's silhouette, tiled rooftops to leap between."""
+@video.moving
+def sc_ninja(cv, w, h, t=0.0, length=0.0):
+    """A ninja game at sunset: a great red sun, a pagoda's silhouette, tiled rooftops to leap between; the rooftops
+    go by."""
     _sky(cv, w, h, '#5A2A7A', '#F8A050')
     cv.disc(4.5, 5.5, 3.2, '#FFE070')
     for k, (dx, wd) in enumerate(((1, 3), (0, 5), (1, 3), (0, 5))):
         cv.rect(w - 6 + dx, 2 + 2 * k, wd, 1, '#0E0A1C')
         cv.rect(w - 5, 3 + 2 * k, 3, 1, '#0E0A1C')
+    s = video.loop_shift(t, length, w, 4.0)
     for x0, top, wd in ((0, h - 4, 7), (9, h - 5, w - 9)):
-        cv.rect(x0, top, wd, h - top, '#2A1A2A')
-        cv.rect(x0, top, wd, 1, '#6A4A5A')
-        for k in range(x0 + 1, x0 + wd, 3):
-            cv.rect(k, top + 2, 1, 1, '#3E2A3E')
+        for i in range(wd):
+            x = (x0 + i - s) % w
+            cv.rect(x, top, 1, h - top, '#2A1A2A')
+            cv.put(x, top, cv.col('#6A4A5A'))
+            if (i - 1) % 3 == 0 and i >= 1:
+                cv.put(x, top + 2, cv.col('#3E2A3E'))
 
 
-def sc_dusk(cv, w, h):
-    """A fighting game on a rooftop at dusk: towers against a violet sky, the health bars."""
+@video.moving
+def sc_dusk(cv, w, h, t=0.0, length=0.0):
+    """A fighting game on a rooftop at dusk: towers against a violet sky, the health bars; the towers' lamps blink
+    and the second fighter's bar runs down."""
     _sky(cv, w, h, '#3A1A6A', '#F08A8A', h - 3)
-    for x0, top, wd in ((0, 6, 3), (3, 4, 2), (6, 8, 3), (12, 5, 3), (16, 7, 4)):
+    on = video.blink(t, length, 0.7)
+    for k, (x0, top, wd) in enumerate(((0, 6, 3), (3, 4, 2), (6, 8, 3), (12, 5, 3), (16, 7, 4))):
         cv.rect(x0, top, wd, h - 3 - top, '#2A1A4A')
-        cv.rect(x0 + 1, top + 1, 1, 1, '#F8D070')
+        if on or k % 2:
+            cv.rect(x0 + 1, top + 1, 1, 1, '#F8D070')
     cv.rect(0, h - 3, w, 3, '#5A4A72')
     cv.rect(0, h - 3, w, 1, '#8A7AA2')
-    _bars(cv, w, '#5AE0F0', '#8A1A6A')
+    _bars(cv, w, '#5AE0F0', '#8A1A6A', hurt=_hurt(t, length, w))
 
 
-def sc_arena(cv, w, h):
-    """An HD fighter's arena: lightning across a deep blue sky over a neon floor, the health bars."""
+@video.moving
+def sc_arena(cv, w, h, t=0.0, length=0.0):
+    """An HD fighter's arena: lightning across a deep blue sky over a neon floor, the health bars; the lightning
+    flickers and the floor's lights run."""
     _sky(cv, w, h, '#0A1440', '#3A6AD8', h - 3)
-    for x in (3, w - 6):
-        for y in range(3, h - 4):
-            cv.rect(x + (1 if (y // 2) % 2 else 0), y, 1, 1, '#F8F070')
+    flash = video.blink(t, length, 0.35)
+    for n, x in enumerate((3, w - 6)):
+        if flash or n == 0:
+            for y in range(3, h - 4):
+                cv.rect(x + (1 if (y // 2) % 2 else 0), y, 1, 1, '#F8F070')
     cv.rect(0, h - 3, w, 3, '#141838')
-    for k in range(0, w, 3):
-        cv.rect(k, h - 3, 1, 3, '#2A9AD0')
+    s = video.loop_shift(t, length, 3, 2.0)
+    for k in range(-s, w, 3):
+        if k >= 0:
+            cv.rect(k, h - 3, 1, 3, '#2A9AD0')
     cv.rect(0, h - 3, w, 1, '#5AE0F8')
-    _bars(cv, w, '#F8F070', '#2A2A8A')
+    _bars(cv, w, '#F8F070', '#2A2A8A', hurt=_hurt(t, length, w))
 
 
-def sc_race(cv, w, h):
-    """A racing game: the road running to the horizon between green verges, hills, a blue sky."""
+@video.moving
+def sc_race(cv, w, h, t=0.0, length=0.0):
+    """A racing game: the road running to the horizon between green verges, hills, a blue sky; the kerbs and the
+    centre line rush towards the player."""
     hz = h // 2 - 1
     _sky(cv, w, h, '#3A7AE0', '#BEE2FA', hz)
     for x in range(w):
@@ -314,28 +382,35 @@ def sc_race(cv, w, h):
         cv.rect(x, hz - hill, 1, hill, '#5A8A6A')
     cv.rect(0, hz, w, h - hz, '#3AA040')
     c = w / 2
+    s = video.loop_shift(t, length, 2, 8.0)
     for j in range(hz, h):
         half = max(1, round(w * 0.46 * (j - hz + 1) / (h - hz)))
         x0 = round(c - half)
         cv.rect(x0, j, 2 * half, 1, '#5A5A64')
-        kerb = '#E8E8E8' if j % 2 else '#D02A2A'
+        kerb = '#E8E8E8' if (j + s) % 2 else '#D02A2A'
         cv.rect(max(0, x0 - 1), j, 1, 1, kerb)
         cv.rect(x0 + 2 * half, j, 1, 1, kerb)
-        if j % 2 == 0:
+        if (j + s) % 2 == 0:
             cv.rect(round(c) - 1, j, 1, 1, '#F4F4F4')
 
 
-def sc_ski(cv, w, h):
-    """A snowboarding game: a white slope falling away under a blue sky, a snowy peak, pines and gates."""
+@video.moving
+def sc_ski(cv, w, h, t=0.0, length=0.0):
+    """A snowboarding game: a white slope falling away under a blue sky, a snowy peak, pines and gates; the slope's
+    tracks run up past the rider."""
     _sky(cv, w, h, '#2A6AD8', '#A8D8F8', 7)
     for x in range(w):
         p = max(0, round(6 - abs(x - w * 0.7) * 0.8))
         cv.rect(x, 7 - p, 1, p, '#7A8AB0')
         cv.rect(x, 7 - p, 1, min(p, 2), '#F4F8FF')
     cv.rect(0, 7, w, h - 7, '#F2F6FC')
-    for k in range(-h, w, 5):
+    # the tracks repeat every 5 columns, and every 10 rows moves them 5 columns: scrolling by 10 rows loops
+    s = video.loop_shift(t, length, 10, 4.0)
+    for k in range(-h - 5, w + 5, 5):
         for j in range(7, h):
-            cv.rect(k + (j - 7) // 2, j, 1, 1, '#D8E4F2') if 0 <= k + (j - 7) // 2 < w else None
+            x = k + (j - 7 + s) // 2
+            if 0 <= x < w:
+                cv.put(x, j, cv.col('#D8E4F2'))
     for x, y in ((2, 8), (w - 3, 9), (4, h - 4), (w - 6, h - 3)):
         cv.rect(x, y, 1, 1, '#2A7A4A')
         cv.rect(x - 1, y + 1, 3, 1, '#2A7A4A')
@@ -344,8 +419,10 @@ def sc_ski(cv, w, h):
     cv.rect(w // 2 + 2, 11, 1, 2, '#3A6AE8')
 
 
-def sc_bubbles(cv, w, h):
-    """A bubble puzzle: rows of coloured bubbles hanging in a well, the launcher's arrow at the bottom."""
+@video.moving
+def sc_bubbles(cv, w, h, t=0.0, length=0.0):
+    """A bubble puzzle: rows of coloured bubbles hanging in a well, the launcher's arrow at the bottom; the arrow
+    swings from side to side as it aims."""
     cv.rect(0, 0, w, h, '#16244E')
     cv.rect(0, 0, 2, h, '#C8A040')
     cv.rect(w - 2, 0, 2, h, '#C8A040')
@@ -354,15 +431,19 @@ def sc_bubbles(cv, w, h):
         for k in range((w - 4) // 2 - row % 2):
             cv.disc(3 + row % 2 + 2 * k, 2 + 2 * row, 1.0, cols[(k + row * 2) % 5])
     cv.rect(w // 2 - 2, h - 2, 4, 2, '#8A8AA0')
-    cv.rect(w // 2 - 1, h - 3, 2, 1, '#F4F4F4')
+    aim = (0, -1, 0, 1)[int(4 * t * max(1, round(length / 1.6)) / length) % 4] if length else 0
+    cv.rect(w // 2 - 1 + aim, h - 3, 2, 1, '#F4F4F4')
 
 
-def sc_court(cv, w, h):
-    """A basketball game: the crowd in the stands, the backboard and hoop, a polished wooden court."""
+@video.moving
+def sc_court(cv, w, h, t=0.0, length=0.0):
+    """A basketball game: the crowd in the stands, the backboard and hoop, a polished wooden court; the crowd
+    cheers (its colours jump about)."""
     cv.rect(0, 0, w, 5, '#2A2438')
+    jump = 0 if video.blink(t, length, 0.5) else 1
     for y in range(1, 5):
         for x in range(y % 2, w, 2):
-            cv.rect(x, y, 1, 1, ('#E8A070', '#5A8AE8', '#E8E070', '#E85A5A')[(x + y) % 4])
+            cv.rect(x, y, 1, 1, ('#E8A070', '#5A8AE8', '#E8E070', '#E85A5A')[(x + y + jump) % 4])
     for j in range(5, h):
         cv.rect(0, j, w, 1, mix('#E8A858', '#B8682A', (j - 5) / max(1, h - 6)))
     cv.rect(0, 9, w, 1, '#F8F0E0')
@@ -373,38 +454,47 @@ def sc_court(cv, w, h):
     cv.rect(w - 6, 7, 2, 1, '#F4F4F4')
 
 
-def sc_kart(cv, w, h):
-    """A kart racer: a track curving away between red and white kerbs, bright grass, balloons in a sunny sky."""
+@video.moving
+def sc_kart(cv, w, h, t=0.0, length=0.0):
+    """A kart racer: a track curving away between red and white kerbs, bright grass, balloons in a sunny sky; the
+    kerbs rush by and the balloons bob."""
     hz = 5
     _sky(cv, w, h, '#4AA8F8', '#C8E8FC', hz)
     cv.rect(0, hz, w, h - hz, '#5AC84A')
+    s = video.loop_shift(t, length, 2, 8.0)
     for j in range(hz, h):
         k = (j - hz + 1) / (h - hz)
         half = max(1, round(w * 0.4 * k))
         cx = round(w * 0.55 + (1 - k) * 4)
         cv.rect(cx - half, j, 2 * half, 1, '#8A8A94')
-        kerb = '#E83A3A' if j % 2 else '#F4F4F4'
+        kerb = '#E83A3A' if (j + s) % 2 else '#F4F4F4'
         cv.rect(cx - half - 1, j, 1, 1, kerb)
         cv.rect(cx + half, j, 1, 1, kerb)
-    for x, c in ((2, '#E84AA8'), (6, '#F6D23A'), (w - 3, '#3A9AE8')):
-        cv.disc(x + 0.5, 2, 1.1, c)
-        cv.rect(x, 3, 1, 1, '#F4F4F4')
+    up = video.blink(t, length, 1.0)
+    for n, (x, c) in enumerate(((2, '#E84AA8'), (6, '#F6D23A'), (w - 3, '#3A9AE8'))):
+        dy = 0 if up or n % 2 else 1
+        cv.disc(x + 0.5, 2 + dy, 1.1, c)
+        cv.rect(x, 3 + dy, 1, 1, '#F4F4F4')
 
 
-def sc_castle(cv, w, h):
-    """A laserdisc adventure's painted scene: a dark castle against a fiery sky, its drawbridge down over the moat."""
+@video.moving
+def sc_castle(cv, w, h, t=0.0, length=0.0):
+    """A laserdisc adventure's painted scene: a dark castle against a fiery sky, its drawbridge down over the moat;
+    the towers' windows flicker like torchlight and the moat glints."""
     _sky(cv, w, h, '#5A1A3A', '#F8A040', h - 2)
-    for x0, top in ((2, 2), (w - 5, 3)):
+    flicker = video.blink(t, length, 0.4)
+    for n, (x0, top) in enumerate(((2, 2), (w - 5, 3))):
         cv.rect(x0, top, 3, h - 2 - top, '#1E1426')
         cv.rect(x0, top - 1, 1, 1, '#1E1426')
         cv.rect(x0 + 2, top - 1, 1, 1, '#1E1426')
-        cv.rect(x0 + 1, top + 2, 1, 1, '#F8D060')
+        cv.rect(x0 + 1, top + 2, 1, 1, '#F8D060' if flicker or n else '#F89030')
     cv.rect(2, 5, w - 4, h - 7, '#2A1C32')
     cv.rect(w // 2 - 1, h - 6, 2, 4, '#0A0610')
     cv.rect(w // 2 - 2, h - 2, 4, 1, '#7A5232')
     cv.rect(0, h - 2, w // 2 - 2, 2, '#2A4A8A')
     cv.rect(w // 2 + 2, h - 2, w - w // 2 - 2, 2, '#2A4A8A')
-    cv.rect(1, h - 1, 2, 1, '#5A8AD8')
+    glint = video.loop_shift(t, length, w // 2 - 2, 2.0) if w // 2 > 4 else 0
+    cv.rect(1 + glint % max(1, w // 2 - 4), h - 1, 2, 1, '#5A8AD8')
 
 
 MAZE = ['##############',
@@ -420,15 +510,22 @@ MAZE = ['##############',
         '##############']
 
 
-def sc_maze(cv, w, h):
-    """A maze game: blue walls on black, a dot in every other step of its corridors."""
+@video.moving
+def sc_maze(cv, w, h, t=0.0, length=0.0):
+    """A maze game: blue walls on black, a dot in every other step of its corridors; the four in the corners are
+    power dots, which blink."""
+    on = video.blink(t, length, 0.5)
+    corners = {(1, 1), (len(MAZE[0]) - 2, 1), (1, len(MAZE) - 3), (len(MAZE[0]) - 2, len(MAZE) - 3)}
     for j, row in enumerate(MAZE[:h]):
         for i, ch in enumerate(row[:w]):
-            cv.rect(i, j, 1, 1, '#2A3AE8' if ch == '#' else ('#F8C8A0' if (i + j) % 2 == 0 else '#000008'))
+            dot = ch != '#' and (i + j) % 2 == 0 and (on or (i, j) not in corners)
+            cv.rect(i, j, 1, 1, '#2A3AE8' if ch == '#' else ('#F8C8A0' if dot else '#000008'))
 
 
-def sc_climb(cv, w, h):
-    """A climbing game: red girders across a black screen, ladders between them, a prize at the top."""
+@video.moving
+def sc_climb(cv, w, h, t=0.0, length=0.0):
+    """A climbing game: red girders across a black screen, ladders between them, a prize at the top, which
+    flashes."""
     cv.rect(0, 0, w, h, '#000004')
     for k, y in enumerate(range(h - 1, 0, -4)):
         x0 = 0 if k % 2 else 2
@@ -439,47 +536,60 @@ def sc_climb(cv, w, h):
             lx = w - 4 if k % 2 == 0 else 2
             cv.rect(lx, y - 3, 1, 3, '#3AD8E8')
             cv.rect(lx + 2, y - 3, 1, 3, '#3AD8E8')
-    cv.rect(w // 2 - 1, 0, 2, 1, '#F8E040')
+    cv.rect(w // 2 - 1, 0, 2, 1, '#F8E040' if video.blink(t, length, 0.6) else '#F8F8F8')
 
 
-def sc_desert(cv, w, h):
-    """A desert adventure: a blazing sky and sun, a rock arch, sand dunes rolling away."""
+@video.moving
+def sc_desert(cv, w, h, t=0.0, length=0.0):
+    """A desert adventure: a blazing sky and sun, a rock arch, sand dunes rolling away; the dunes' crests shimmer
+    in the heat."""
     _sky(cv, w, h, '#F89030', '#F8E0A0', h - 3)
     cv.disc(w - 4.5, 3.5, 2.0, '#FFF4C0')
     cv.rect(2, 3, 2, h - 6, '#A0522A')
     cv.rect(7, 4, 2, h - 7, '#A0522A')
     cv.rect(2, 3, 7, 2, '#A0522A')
     cv.rect(2, 3, 7, 1, '#C8743A')
+    s = video.loop_shift(t, length, 4, 2.0)
     for x in range(w):
         top = h - 4 + round(math.sin(x * 0.5))
         cv.rect(x, top, 1, h - top, '#E8B868')
-        cv.rect(x, top, 1, 1, '#F8D898')
+        if (x + s) % 4 != 3 or not s:
+            cv.rect(x, top, 1, 1, '#F8D898')
 
 
-def sc_menu(cv, w, h):
-    """A console arcade's game menu: its title, then the games' names as lines of light."""
+@video.moving
+def sc_menu(cv, w, h, t=0.0, length=0.0):
+    """A console arcade's game menu: its title, then the games' names as lines of light; the highlight steps down
+    the list and back to the top."""
     cv.rect(0, 0, w, h, '#0E1648')
     cv.rect(0, 0, w, 1, '#E83A3A')
-    for k, j in enumerate(range(2, h, 2)):
-        cv.rect(2, j, w - 4 - (k * 3) % 4, 1, '#A8B8F0')
+    rows = list(range(2, h, 2))
+    pick = int(len(rows) * t / length) % len(rows) if length else 0
+    for k, j in enumerate(rows):
+        cv.rect(2, j, w - 4 - (k * 3) % 4, 1, '#F8F0A0' if (k == pick and length and t > 0) else '#A8B8F0')
 
 
-def sc_shmup(cv, w, h):
-    """A vertical shooter: deep space, stars, a ringed planet, a formation of enemy fighters coming down."""
+@video.moving
+def sc_shmup(cv, w, h, t=0.0, length=0.0):
+    """A vertical shooter: deep space, stars, a ringed planet, a formation of enemy fighters coming down; the stars
+    stream past and the formation sways."""
     _sky(cv, w, h, '#05061C', '#1A1050')
+    s = video.loop_shift(t, length, h, 6.0)
     for i in range(w * h // 10):
-        cv.rect((i * 37 + 11) % w, (i * 53 + 7) % h, 1, 1, '#F4F4FF' if i % 3 else '#6A6AA0')
+        cv.rect((i * 37 + 11) % w, ((i * 53 + 7) + s) % h, 1, 1, '#F4F4FF' if i % 3 else '#6A6AA0')
     cv.disc(w - 4, 6, 2.2, '#C86AE0')
     cv.rect(w - 8, 6, 8, 1, '#F0C0F8')
+    sway = (0, 1, 0, -1)[int(4 * t * max(1, round(length / 1.2)) / length) % 4] if length else 0
     for k in range(3):
-        x = 2 + 4 * k
+        x = 2 + 4 * k + sway
         cv.rect(x, 2, 3, 1, '#E8403A')
         cv.rect(x + 1, 3, 1, 1, '#F8A040')
 
 
-def sc_platform(cv, w, h):
-    """A platformer: the kit's side-scrolling sky, hills and bricks."""
-    KIT_SCENES['sky'](cv, 0, 0, w, h)
+@video.moving
+def sc_platform(cv, w, h, t=0.0, length=0.0):
+    """A platformer: the kit's side-scrolling sky, hills and bricks, going by."""
+    KIT_SCENES['sky'](cv, 0, 0, w, h, t=t, length=length)
 
 
 # Figures for screens (original shapes, and the kit's), moved over the pictures by the clips.

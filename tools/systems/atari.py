@@ -229,7 +229,7 @@ def jaguar(mid, title, cd):
 
     pad = m.part('pad', (-14, 0, 30))
     pad.box((-22, 0, 22), (-6, 3, 37), black, name='pad_body',
-            top=[T(4, 0, 'ATARI', 'base-1.2', tiny=True), P(6, 4, '#8A8A92'), P(9, 4, '#8A8A92'),
+            top=[T(3, 0, 'ATARI', 'base-1.2', tiny=True), P(6, 4, '#8A8A92'), P(9, 4, '#8A8A92'),
                  R(3, 6, 9, 9, '#18181B')]
             + [R(4 + 3 * col, 7 + 2 * r, 2, 1, '#45454C') for r in range(4) for col in range(3)])
     pad.box((-22, 0, 37), (-17, 2.6, 40), black, name='grip_l')
@@ -245,7 +245,8 @@ def jaguar(mid, title, cd):
             unit.box((-w / 2, 6.02 + lift, -3 - d / 2), (w / 2, 11 + lift, -3 + d / 2), black, rim=False, name=f'cd_body_{i}',
                      top=[H(1, 0, w - 2, 'base+0.8')], front=[H(0, 1, w, 'base-0.6')])
         unit.box((-8, 9, -17.98), (8, 13, -12), black, name='cd_tower', top=[R(2, 2, 12, 2, '#0A0A0C')])
-        lid = unit.part('lid', (0, 11.05, -11))
+        # hinged along its top's back edge: opened this wide about its bottom edge, its back would swing into the tower
+        lid = unit.part('lid', (0, 12.5, -11))
         for i, (w, d, lift) in enumerate(((16, 7, 0.0), (7, 16, 0.01), (12, 12, 0.02))):
             top = ([R(2, 2, 8, 3, '#3C3C44'), H(3, 2, 3, '#5A5A64'), T('c', 6, 'CD', red)] if i == 2
                    else [H(1, 0, w - 2, 'base+0.8')])
@@ -355,9 +356,12 @@ def atarilynx(mid):
     c.press(on, 1.55, depth=0.4, axis=(0, 0, -1))
     c.show(lamp, [(1.65, 5.25)], lamp.out)
     c.curve(dpad, 'rotation', 1.75, 0.8, lambda u: (0, 14 * math.sin(2 * math.pi * 2 * u), 0))
-    for t in (1.85, 2.2):
+    for k, t in enumerate((1.85, 2.2)):
         c.press(btn['a1'], t, depth=0.45, axis=(0, 0, -1))
         c.hop(hero, t + 0.03, dur=0.4, height=3, squash=0.0)
+        # a star pops out over the hero's head at each hop: one each, as they overlap
+        star = parts.item(body, f'star{k}', 'star', {'#': '#F8E040'}, -2.5, 9.5, 0)
+        c.pop_out(star, t + 0.08, 0.55, (3 * k - 1.5, 6, 7.4))
     c.press(flip, 2.5, depth=0.4, axis=(0, 0, -1))
     for t0 in (2.65, 3.95):
         c.tween(body, 'rotation', t0, 0.6, (0, 0, 180))

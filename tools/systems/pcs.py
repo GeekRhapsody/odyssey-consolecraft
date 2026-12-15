@@ -3,7 +3,7 @@ Windows, a laptop for Desktop Apps, a 2000s monitor for Flash), and the 8-bit pe
 Sharp's X1, Fujitsu's FM-7) and France (Thomson's MO5 and TO8D). The shared pieces are computers_16bit.py's."""
 import math
 
-from craft import DESK, C, DIAG, DOTS, F, GRAD, H, KEYS, LED, P, R, S, T, V, VENTS, Model, parts
+from craft import DESK, C, DIAG, DOTS, F, GRAD, H, KEYS, LED, P, PICTURE, R, S, T, V, VENTS, Model, parts
 from systems import card
 from systems.computers_16bit import (click, figure, floppy525, glass_size, glide, key_rows, monitor, mouse, picture,
                                      pointer, wave, zoom)
@@ -171,7 +171,8 @@ def ibm_pc(mid):
     c.tween(hero, 'position', 4.58, 0.02, tuple(-v for v in hero.out))
     wave(c, rows, 4.0, gap=0.06)
     c.hop(kb, 4.55, dur=0.4, height=1.2, squash=0.1)
-    c.wiggle(mon, 4.6, 0.6, amp=(0, 0, 3), cycles=2)
+    # rocked no further than the system unit it stands on can take
+    c.wiggle(mon, 4.6, 0.6, amp=(0, 0, 2.8), cycles=2)
     return m
 
 
@@ -341,7 +342,7 @@ def windows9x(mid):
     c.squash(tower, 1.77, 0.06, 0.35)
     c.show(busy, [(1.85, 2.0), (2.1, 2.3), (2.4, 2.6)], busy.out)
     c.show(window, [(2.2, 3.05)], window.out)
-    glide(c, ptr, rat, [(2.35, 0.4, (-14, 3)), (3.0, 0.3, (-14, -3)), (4.7, 0.4, (0, 0))], gain=2.2)
+    glide(c, ptr, rat, [(2.35, 0.4, (-14, 3)), (3.0, 0.3, (-14, -3)), (4.7, 0.4, (0, 0))], gain=3.2)
     click(c, rat, 2.85)
     c.show(road, [(3.05, 4.65)], road.out)
     c.hide(ptr, [(3.05, 4.65)])
@@ -404,8 +405,8 @@ def windows(mid):
               'double-clicks a made-up game and plays it on WASD and the mouse')
     black = '#141418'
     desk = m.part('desk', (0, 0, 0))
-    desk.box((-26, 0, 3), (16, 0.3, 21), '#16161C', name='mat', rim=False,
-             top=[F(0, 0, 42, 18, '#3AD0E0'), H(1, 17, 40, '#B05AF0')])
+    desk.box((-30, 0, 3), (16, 0.3, 21), '#16161C', name='mat', rim=False,
+             top=[F(0, 0, 46, 18, '#3AD0E0'), H(1, 17, 44, '#B05AF0')])
     stand = desk.part('stand', (-6, 0, -6))
     stand.box((-13, 0, -13), (1, 1.2, -3), '#2A2A30', name='base')
     stand.box((-7.5, 1.2, -10), (-4.5, 14, -7), '#2A2A30', name='column')
@@ -432,10 +433,11 @@ def windows(mid):
                         flat=False) for k in range(3)]
     lights = [parts.light(tower, f'glow{k}', (19 + 4 * k, 0.4, 12), (22 + 4 * k, 0.9, 12), c)
               for k, c in enumerate(('#3AD0E0', '#FF4AB0', '#8A5AFF', '#5AE05A'))]
-    kb = desk.part('keyboard', (-8, 0.3, 11))
-    kb.box((-25, 0.3, 5), (9, 1.8, 16), '#101014', name='keyboard_case', top=[rainbow_keys(1, 1, 32, 9)])
-    w_key = parts.button(kb, 'w', (-20, 1.8, 9), (-18.6, 2.4, 10.4), '#F0F0F8')
-    asd = parts.button(kb, 'asd', (-22, 1.8, 11), (-16.4, 2.4, 12.4), '#F0F0F8')
+    # the keyboard far enough left that the mouse's glide to the game's shortcut (below) stays clear of it
+    kb = desk.part('keyboard', (-12, 0.3, 11))
+    kb.box((-29, 0.3, 5), (5, 1.8, 16), '#101014', name='keyboard_case', top=[rainbow_keys(1, 1, 32, 9)])
+    w_key = parts.button(kb, 'w', (-24, 1.8, 9), (-22.6, 2.4, 10.4), '#F0F0F8')
+    asd = parts.button(kb, 'asd', (-26, 1.8, 11), (-20.4, 2.4, 12.4), '#F0F0F8')
     rat = mouse(desk, 'mouse', 12.5, 0.3, 13, '#1A1A20', w=4, d=7, h=1.8, buttons=2, seam='#3AD0E0')
 
     c = m.clip('focused', 5.6)
@@ -445,7 +447,7 @@ def windows(mid):
         for k, lamp in enumerate(lights):
             t = 0.1 + 1.7 * rnd + 0.18 * k
             c.show(lamp, [(t, t + 0.3)], lamp.out)
-    glide(c, ptr, rat, [(0.35, 0.45, (-18, -7)), (4.4, 0.45, (0, 0))], gain=2.5)
+    glide(c, ptr, rat, [(0.35, 0.45, (-18, -7)), (4.4, 0.45, (0, 0))], gain=3.5)
     click(c, rat, 0.95, double=True)
     zoom(c, game, 1.3, 4.05)
     c.hide(ptr, [(1.3, 4.3)])
@@ -500,7 +502,7 @@ def desktop(mid):
     pad = parts.button(base, 'touchpad', (-5.8, 2.4, 3.2), (5.8, 2.65, 9.8), '#7E8188')
     lid = base.part('lid', (0, 2.4, -14), rot=(-14, 0, 0))
     lid.box((-22, 2.4, -14.8), (22, 30.4, -14), body, name='lid_case',
-            front=[R(0, 0, 44, 28, '#121316'), P(22, 0, '#3A3A44')] + shortcuts(1, 1, 42, 24),
+            front=[R(0, 0, 44, 28, '#121316'), P(22, 0, '#3A3A44'), PICTURE(1, 1, 42, 24, shortcuts)],
             back=[R(18, 11, 8, 5, 'base+0.5')])
     glass = (-21, 5.4, 21, 29.4, -14.0)
     win = picture(lid, 'window', glass, window_game(0, 0, 24, 15), rect=(-10, 10, 14, 25), pivot=(-17.5, 26.9))
@@ -848,7 +850,8 @@ def mo5(mid):
     tv = monitor(desk, 'tv', 0, 0, -14, 40, 30, 22, '#B8B8B4', drawing, bezel='#2A2A2C', glass=(3, 2, 27, 17),
                  extra=[R(32, 3, 6, 21, '#3A3A3E'), C(35, 7, 1.7, '#C8C8C4'), C(35, 12, 1.7, '#C8C8C4'),
                         R(33, 16, 4, 1, '#E04030'), DOTS(33, 18, 4, 5, '#6A6A70')])
-    mo = desk.part('mo5', (0, 0, 14))
+    # pivoted at its middle: squashed about its front edge, its back would spread into the television
+    mo = desk.part('mo5', (0, 0, 0.5))
     mo.box((-21, 0, -13), (21, 7, -4), case, name='back',
            top=[R(2, 1, 11, 6, '#141416'), R(3, 3, 9, 2, '#050506'), T(16, 2, 'MO5', '#C5CC46'),
                 VENTS(29, 1, 12, 5, 'base+0.8', period=2, vertical=True), T(21, 6, 'THOMSON', '#D8D8D8', tiny=True)],

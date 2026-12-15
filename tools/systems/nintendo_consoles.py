@@ -1,7 +1,9 @@
 """Nintendo's home consoles."""
 import math
 
-from craft import TABLE, UPRIGHT, BTN, C, DIAG, DOTS, DPAD, F, H, LABEL, P, R, SCREEN, T, V, VENTS, Model, parts
+from craft import (TABLE, UPRIGHT, BTN, C, DIAG, DOTS, DPAD, F, H, LABEL, P, PICTURE, R, SCREEN, T, V, VENTS, Model,
+                   parts)
+from craft.paint import SCENES
 from systems import card
 
 ABXY = {'a': '#D83A3A', 'b': '#E8BE1E', 'x': '#3A5ED8', 'y': '#2E9E4A'}
@@ -98,9 +100,10 @@ def nes(mid):
     c = m.clip('focused', 4.9)
     c.squash(pad, 0.05, 0.12, 0.35)
     c.swing(door, 0.35, 2.5, (-105, 0, 0), hold=1.7)
-    c.tween(cart, 'position', 0.75, 0.45, (0, 0, 23), ease='out')
+    # out far enough that its toss end over end clears the open door, which overhangs the front
+    c.tween(cart, 'position', 0.75, 0.45, (0, 0, 31), ease='out')
     c.hop(cart, 1.2, dur=0.85, height=9, squash=0.1, spin=(360, 0, 0))
-    c.tween(cart, 'position', 2.05, 0.38, (0, 0, -23))
+    c.tween(cart, 'position', 2.05, 0.38, (0, 0, -31))
     c.squash(body, 2.86, 0.07, 0.35)
     c.press(power, 3.0, depth=0.5, axis=(0, 0, -1))
     c.show(lamp, [(3.08, 4.8)], lamp.out)
@@ -154,9 +157,10 @@ def fds(mid):
 
     c = m.clip('focused', 5.0)
     c.press(eject, 0.2, depth=0.5, axis=(0, 0, -1))
-    c.tween(disk, 'position', 0.3, 0.4, (0, 0, 13), ease='out')
+    # all the way out of the drive before it leaps, so its roll clears the Famicom on top
+    c.tween(disk, 'position', 0.3, 0.4, (0, 0, 22), ease='out')
     c.hop(disk, 0.7, dur=0.9, height=11, squash=0.0, spin=(0, 0, 360))
-    c.tween(disk, 'position', 1.6, 0.35, (0, 0, -13))
+    c.tween(disk, 'position', 1.6, 0.35, (0, 0, -22))
     c.squash(drive, 1.95, 0.06, 0.35)
     c.show(lamp, [(2.05, 2.25), (2.35, 2.5), (2.6, 2.95)], lamp.out)
     c.tween(power, 'position', 2.4, 0.12, (0, 0, -1.6))
@@ -283,8 +287,11 @@ def sfc(mid):
         t = 1.0 + 0.2 * k
         c.press(pad.buttons[key], t, depth=0.4, dur=0.16)
         c.curve(cart, 'rotation', t, 0.2, lambda u, s=(1 if k % 2 else -1): (0, 0, s * 7 * math.sin(math.pi * u)))
+        # a bob with each sway, so the foot's lower corner doesn't sink into the console
+        c.curve(cart, 'position', t, 0.2, lambda u: (0, 0.7 * math.sin(math.pi * u), 0))
     c.press(con.eject, 2.35, depth=0.4)
-    flip_pop(c, cart, 2.42, 1.05, (0, 15, 0), (360, 0, 0))
+    # high enough that, upside down at the top of its somersault, it clears the deck
+    flip_pop(c, cart, 2.42, 1.05, (0, 17.5, 0), (360, 0, 0))
     c.squash(con, 3.45, 0.08, 0.4)
     c.curve(pad.dpad, 'rotation', 3.55, 0.6, lambda u: (10 * math.sin(2 * math.pi * 2 * u), 0, 0))
     c.wiggle(pad, 3.55, 0.6, amp=(0, 6, 0), cycles=2)
@@ -350,7 +357,8 @@ def sgb(mid):
     con = super_famicom(m, 'snes', pressed=('power', 'reset'))
     grey = '#A6A6AC'
     sg = con.part('sgb', (0, 6, SFC_SLOT_Z))
-    sg.box((-11.5, 6, -14.5), (11.5, 20, -9.5), grey, name='sgb_shell',
+    # its foot, hidden in the deck, stops short of the console's lower half, so its wiggle doesn't sink a corner in
+    sg.box((-11.5, 8, -14.5), (11.5, 20, -9.5), grey, name='sgb_shell',
            front=[VENTS(0, 0, 3, 10, 'base-0.9', period=2), VENTS(20, 0, 3, 10, 'base-0.9', period=2),
                   R(1, 1, 21, 9, '#ECECEE'), T(2, 1, 'SUPER', '#D03030'), T('c', 7, 'GAMEBOY', '#3040B0', tiny=True)],
            top=[R(6, 1, 11, 3, '#1E1E24')],
@@ -390,7 +398,8 @@ def sufami(mid):
     con = super_famicom(m, 'sfc', pressed=('power', 'reset'))
     dark = '#6C6C74'
     st = con.part('sufami', (0, 6, SFC_SLOT_Z))
-    st.box((-13, 6, -16), (13, 17, -8), dark, name='st_base',
+    # its foot, hidden in the deck, stops short of the console's lower half, so its wiggle doesn't sink a corner in
+    st.box((-13, 8, -16), (13, 17, -8), dark, name='st_base',
            front=[R(1, 1, 24, 6, '#86868E'), T('c', 2, 'SUFAMI', '#ECECF0')],
            top=[R(2, 2, 10, 4, '#2A2A30'), R(14, 2, 10, 4, '#2A2A30')])
     st.box((-13, 17, -16), (13, 20, -14.5), dark, name='st_back')
@@ -520,9 +529,10 @@ def nintendo_64dd(mid):
     pad = n64_pad(m, -14, 26)
     c = m.clip('focused', 5.0)
     c.press(eject, 0.2, depth=0.5, axis=(0, 0, -1))
-    c.tween(disk, 'position', 0.3, 0.45, (0, 0, 16), ease='out')
+    # all the way out of the drive before it leaps, so its flip end over end clears the console on top
+    c.tween(disk, 'position', 0.3, 0.45, (0, 0, 23), ease='out')
     c.hop(disk, 0.75, dur=0.9, height=10, squash=0.0, spin=(360, 0, 0))
-    c.tween(disk, 'position', 1.65, 0.4, (0, 0, -16))
+    c.tween(disk, 'position', 1.65, 0.4, (0, 0, -23))
     c.squash(dd, 2.05, 0.06, 0.35)
     c.show(busy, [(2.15, 2.35), (2.45, 2.6), (2.7, 2.85), (2.95, 3.3)], busy.out)
     c.tween(con.power, 'position', 2.5, 0.12, (0, 0, 1.6))
@@ -571,7 +581,8 @@ def gamecube(mid):
     disc = parts.disc(cube, 'disc', 0, 16.6, 1.5, r=5.5, colour='#D8DCE6', label=('#ECECF4', '#4A44A8'))
 
     cx, cz = -15, 22
-    pad = m.part('pad', (cx, 0, cz))
+    # turning about the middle of the pad and its grips, its spinning hop's grips clear the console's corner
+    pad = m.part('pad', (cx, 0, cz + 2.25))
     pad.box((cx - 9, 0, cz - 3.5), (cx + 9, 2.4, cz + 3.5), indigo, name='pad_face',
             top=[R(16, 2, 1, 3, '#B4B4C0'), R(11, 0, 3, 1, '#B4B4C0'), P(9, 3, '#B4B4C0')])
     pad.box((cx - 10.5, 0, cz + 0.5), (cx - 5, 2.1, cz + 8), indigo, name='grip_l')
@@ -632,7 +643,8 @@ def wii(mid):
     c.shake(remote, 2.6, 0.7, amp=(0.45, 0, 0.3), cycles=9)
     c.show(p1, [(2.7, 4.85)], p1.out)
     c.hop(remote, 3.5, dur=0.55, height=3, squash=0.08)
-    c.wiggle(remote, 4.1, 0.6, amp=(0, 0, 4), cycles=2)
+    # a wobble away from the console it leans on, falling back against it each time
+    c.curve(remote, 'rotation', 4.1, 0.6, lambda u: (0, 0, -4 * abs(math.sin(2 * math.pi * 2 * u)) * (1 - u)))
     return m
 
 
@@ -760,11 +772,21 @@ def switch2(mid):
               'the table and glides it as a mouse while the cursor clicks a tile, then snaps it home with a jolt')
     black, joy = '#232428', '#2E2F34'
     con = m.part('console', (0, 0, 0))
-    menu = [R(2, 2, 38, 20, '#1C1D24'), R(2, 2, 38, 2, '#2A2B34'), H(32, 2, 6, '#C8C8D0')]
-    for i in range(5):
-        menu.append(R(4 + 7 * i, 8, 6, 6, ('#E05050', '#3A9AE0', '#F0B030', '#50B060', '#A070E0')[i]))
-    menu += [H(5, 18, 30, '#3A3B44')] + [P(8 + 6 * i, 19, '#8A8B94') for i in range(5)]
-    con.box((-21, 0, -1.5), (21, 24, 1.5), black, name='tablet', front=menu,
+    opened, closed = 2.52, 4.85   # the blue tile's game, from just after the second click on it (below)
+
+    def screen(x, y, w, h, t=0.0, length=0.0):
+        """The HOME menu at rest: its title bar, five game tiles and the row of icons under them; while it plays,
+        the blue tile's game, a side-scroller, opens just after the second click on it, and the menu is back by the
+        clip's end."""
+        if length and opened <= t < closed:
+            return [lambda cv: SCENES['sky'](cv, x, y, w, h, t=t, length=length)]
+        ops = [R(x, y, w, h, '#1C1D24'), R(x, y, w, 2, '#2A2B34'), H(x + 30, y, 6, '#C8C8D0')]
+        ops += [R(x + 2 + 7 * i, y + 6, 6, 6, c) for i, c in enumerate(('#E05050', '#3A9AE0', '#F0B030', '#50B060',
+                                                                         '#A070E0'))]
+        return ops + [H(x + 3, y + 16, 30, '#3A3B44')] + [P(x + 6 + 6 * i, y + 17, '#8A8B94') for i in range(5)]
+    screen.moves = True
+
+    con.box((-21, 0, -1.5), (21, 24, 1.5), black, name='tablet', front=[PICTURE(2, 2, 38, 20, screen)],
             top=[R(4, 1, 3, 1, '#45464C'), R(9, 1, 2, 1, '#45464C')])
     con.box((-14, 0, -6), (14, 1, -4.5), black, name='kickstand_bar')
     con.box((-14, 1, -5), (-13, 9, -1.5), black, name='kickstand_l')
@@ -795,9 +817,10 @@ def switch2(mid):
 
     c = m.clip('focused', 5.0)
     c.squash(jr, 0.25, 0.06, 0.2)
-    c.tween(jr, 'position', 0.4, 0.14, (3, 0, 0), ease='out')
+    # off its rail and out in front of the tablet, so it turns without swinging through it (and back the same way)
+    c.tween(jr, 'position', 0.4, 0.14, (3, 0, 3), ease='out')
     c.shake(con, 0.4, 0.3, amp=(0.4, 0, 0), cycles=4)
-    c.tween(jr, 'position', 0.6, 0.55, (-16, -8.5, 12))
+    c.tween(jr, 'position', 0.6, 0.55, (-16, -8.5, 9))
     c.tween(jr, 'rotation', 0.6, 0.55, (0, 0, 90))
     # the cursor's tip goes to the tile twice, and the mouse follows it (the screen's up is away on the table)
     aim = [(-17, -5, 0), (-8, 1, 0), (-17, -5, 0), (-4, 0, 0)]
@@ -806,9 +829,12 @@ def switch2(mid):
     for t in (1.62, 2.32):
         c.squash(jr, t, 0.1, 0.25)
         c.curve(tile, 'scale', t, 0.45, lambda u: (0.25 * math.sin(math.pi * u),) * 2 + (0,))
+    # the tile and the cursor out of the game's way: the tile back into the tablet, the cursor gone
+    c.show(tile, [(opened, closed)], (0, 0, -1.2))
+    c.hide(cursor, [(opened, closed)])
     c.tween(jr, 'rotation', 3.05, 0.5, (0, 0, -90))
-    c.tween(jr, 'position', 3.05, 0.5, (16, 8.5, -12))
-    c.tween(jr, 'position', 3.6, 0.12, (-3, 0, 0), ease='in')
+    c.tween(jr, 'position', 3.05, 0.5, (16, 8.5, -9))
+    c.tween(jr, 'position', 3.6, 0.12, (-3, 0, -3), ease='in')
     c.squash(con, 3.72, 0.07, 0.35)
     c.shake(con, 3.72, 0.3, amp=(0.5, 0, 0), cycles=4)
     c.curve(stick_l, 'rotation', 3.9, 0.8, lambda u: (0, 16 * math.sin(2 * math.pi * 2 * u), 0))

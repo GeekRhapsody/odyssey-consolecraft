@@ -1,5 +1,6 @@
-"""A card as Blockbench sees it: parts (Blockbench's groups, which become the glTF's nodes) holding boxes (cubes),
-one texture atlas painted face by face, and clips. Model.bbmodel() writes the Blockbench project.
+"""A card: parts (the glTF's nodes, Blockbench's groups) holding boxes (Blockbench's cubes), one texture atlas painted
+face by face, and clips. craft.gltf writes it for the launcher; Model.bbmodel() writes a Blockbench project to look at
+it in.
 
 Units are pixels: one unit of a box is one pixel of its texture, as in Blockbench's own style. +Y is up and the front
 is +Z (Blockbench's south), so the exported glTF faces the viewer. The root part turns the whole card by its yaw
@@ -79,7 +80,11 @@ class Box:
 
 
 class Part:
-    """A Blockbench group: it turns about its pivot, and clips move, turn and scale it."""
+    """A part of the card (a node in its glTF, a group in its Blockbench project): it turns about its pivot, and clips
+    move, turn and scale it.
+
+    rest_scale: its scale at rest, for a part hidden until a clip grows it (its scale moves are added to it).
+    virtual: a part with no geometry whose clip channels only time a picture on a playing screen (craft.video)."""
 
     def __init__(self, model, name, pivot, parent, rot):
         self.model, self.parent = model, parent
@@ -87,6 +92,10 @@ class Part:
         self.pivot = tuple(float(v) for v in pivot)
         self.rot = tuple(float(v) for v in rot)
         self.children = []
+        self.rest_scale = None
+        self.virtual = False
+        self.kind = None   # 'figure', 'lamp' or 'button' (craft.parts), for check.py
+        self.screen_layers = []   # pictures a clip shows on a screen painted on this part (craft.video)
 
     def part(self, name, pivot=(0, 0, 0), rot=(0, 0, 0)):
         p = Part(self.model, name, pivot, self, rot)
@@ -142,6 +151,7 @@ class Model:
         self.turn = Part(self, 'turn', (0, 0, 0), self.root, (0, yaw, 0))
         self.root.children.append(self.turn)
         self.clips = []
+        self.screens = {}   # its screens, registered as their faces are painted (craft.video.register)
 
     def unique_name(self, name):
         base, n = name, 2
@@ -218,6 +228,7 @@ class Model:
                     continue
                 cw, ch = max(1, round(w)), max(1, round(h))
                 cv = paint.Canvas(cw, ch, shade(box.colour, paint.FACE_TINT[face]), face)
+                cv.box = box   # for a screen painted on it to find its glass (craft.video.register)
                 for op in ops:
                     op(cv)
                 if box.rim:
@@ -266,6 +277,8 @@ class Model:
 
         groups, outliner = [], []
         for part in self.root.parts():
+            if part.virtual:
+                continue
             part.uuid = uid(self.id, 'part', part.name)
             g = {'name': part.name, 'origin': list(part.pivot), 'color': 0, 'uuid': part.uuid, 'export': True,
                  'mirror_uv': False, 'isOpen': part is self.root, 'locked': False, 'visibility': True, 'autouv': 0}
@@ -276,7 +289,10 @@ class Model:
         def tree(part):
             node = {'uuid': part.uuid, 'isOpen': part is self.root, 'children': []}
             for c in part.children:
-                node['children'].append(c.uuid if isinstance(c, Box) else tree(c))
+                if isinstance(c, Box):
+                    node['children'].append(c.uuid)
+                elif not c.virtual:
+                    node['children'].append(tree(c))
             return node
         outliner.append(tree(self.root))
 

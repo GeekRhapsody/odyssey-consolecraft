@@ -1,8 +1,8 @@
 """8-bit home computers: the pieces their cards share (the portable television many stand in front of, pictures that
 come and go on a screen, keyboards whose rows a clip can press, a cassette recorder) and the cards of the machines that
 stand in front of that television, the PET and the C64. computers_8bit_more.py has the rest."""
-from craft import (DESK, BTN, C, DIAG, DOTS, F, H, LABEL, LED, P, R, S, SLOT, STRIPES, T, V, VENTS, WOOD, Model, font,
-                   parts)
+from craft import (DESK, BTN, C, DIAG, DOTS, F, H, LABEL, LED, P, PICTURE, R, S, SLOT, STRIPES, T, V, VENTS, WOOD,
+                   Model, font, parts, video)
 from craft.motion import inout, out, out_bounce
 from systems import card
 
@@ -72,26 +72,29 @@ def NOISE(x, y, w, h, colours, cell=2, seed=7):
 
 def text_screen(border, paper, ink, lines, bw=2, bh=2, cursor=None, top=1):
     """A computer's text screen as a picture: the border round the paper, then lines down from its top, each a string
-    in the 2x3 font (in ink) or (text, colour, big), big picking the 3x5 font, as many as fit; cursor: a block's colour,
-    on the line after them, or after the last one's text where there's no room, the size of its letters."""
-    def picture(x, y, w, h):
+    in the 2x3 font (in ink) or (text, colour, big), big picking the 3x5 font where it fits across the paper, as many
+    as fit; cursor: a block's colour, the size of its letters, on the line after them, or after the last one's text if
+    it fits there inside the paper. The cursor blinks while the screen plays."""
+    def picture(x, y, w, h, t=0.0, length=0.0):
         ops = [R(x, y, w, h, border), R(x + bw, y + bh, w - 2 * bw, h - 2 * bh, paper)]
-        tx, ty, tw, bottom = x + bw + 1, y + bh + top, w - 2 * bw - 2, y + h - bh
+        tx, ty, tw, bottom, right = x + bw + 1, y + bh + top, w - 2 * bw - 2, y + h - bh, x + w - bw
         big, last = False, None
         for line in lines:
             text, colour, big = (line, ink, False) if isinstance(line, str) else (tuple(line) + (False,))[:3]
+            big = big and tx + font.measure(text) <= right
             if ty + (5 if big else 3) > bottom:
                 break
             ops.append(T(tx, ty, text, colour) if big else MINI(tx, ty, text, colour, maxw=tw))
             last = (ty, (font.measure(text) if big else _mini_width(text)))
             ty += 6 if big else 4
-        if cursor:
+        if cursor and video.blink(t, length):
             cw, ch = (3, 5) if big else (2, 3)
             if ty + ch <= bottom:
                 ops.append(R(tx, ty, cw, ch, cursor))
-            elif last:
+            elif last and tx + last[1] + 1 + cw <= right:
                 ops.append(R(tx + last[1] + 1, last[0], cw, ch, cursor))
         return ops
+    picture.moves = bool(cursor)
     return picture
 
 
@@ -127,11 +130,10 @@ def television(parent, cx, y, cz, picture, w=36, h=28, d=14, name='tv', cabinet=
     sw, sh = w - 2 * m - 6, h - 2 * m - 4
     cabinet = '#6E4224' if wood else cabinet
     face = ([WOOD(0, 0, w, h, cabinet)] if wood else []) + [R(m - 1, m - 1, w - 2 * m + 2, h - 2 * m + 2, panel)]
-    face += picture(m, m, sw, sh)
-    # the glass's rounded corners, the knobs, the speaker and the badge
+    # the glass (its corners rounded), the knobs, the speaker and the badge
+    face.append(PICTURE(m, m, sw, sh, picture, corners=panel))
     kx = w - m - 5
-    face += [P(m, m, panel), P(m - 1 + sw, m, panel), P(m, m - 1 + sh, panel), P(m - 1 + sw, m - 1 + sh, panel),
-             BTN(kx, m + 1, '#5A5C62', 4), BTN(kx, m + 7, '#5A5C62', 4), DOTS(kx, m + 13, 4, 7, '#050506'),
+    face += [BTN(kx, m + 1, '#5A5C62', 4), BTN(kx, m + 7, '#5A5C62', 4), DOTS(kx, m + 13, 4, 7, '#050506'),
              MINI(m + 1, h - m - 3, 'ODYSSEY', '#C8CCD2'), LED(kx + 3, h - m - 3, '#5A1410')]
     front_d = 5
     grain = [WOOD(0, 0, 40, 40, cabinet)] if wood else []
@@ -158,9 +160,7 @@ def monitor(parent, cx, y, cz, picture, sw=26, sh=20, d=16, case='#3A3B3E', beze
     from the chin's top left), the back narrower. Returns its part, with .screen as television()'s."""
     mon = parent.part(name, (cx, y, cz))
     w, h = sw + 2 * border, sh + 2 * border + chin
-    face = [R(border - 1, border - 1, sw + 2, sh + 2, bezel)] + picture(border, border, sw, sh)
-    face += [P(border, border, bezel), P(border + sw - 1, border, bezel), P(border, border + sh - 1, bezel),
-             P(border + sw - 1, border + sh - 1, bezel)]
+    face = [R(border - 1, border - 1, sw + 2, sh + 2, bezel), PICTURE(border, border, sw, sh, picture, corners=bezel)]
     if controls:
         cy0 = border + sh + 1
         face += [op for op in controls(cy0, w)]
@@ -191,18 +191,14 @@ def floppy525(parent, name, cx, y, cz, colour='#1E1E22', label='#F2F0E8', stripe
 # -- pictures and figures that come and go on a screen ----------------------------------------------------------------
 def overlay(display, name, picture=None, area=None, layer=0, colour='#000000'):
     """A picture over the screen of display (a part with .screen), or over area = (x, y, w, h) of it in pixels from
-    its top left: sunk behind the glass at rest, out in front of it when a clip shows it (c.show(o, spans, o.out)).
-    Pictures on higher layers stand in front of lower ones, so they can be shown together. picture(x, y, w, h) gives
-    its paint; without one it's a plain colour."""
+    its top left, drawn into the screen's video while a clip shows it (c.show(o, spans, o.out)). Pictures on higher
+    layers are drawn over lower ones, so they can be shown together. picture(x, y, w, h) gives its paint; without one
+    it's a plain colour."""
     x0, y0, x1, y1, z = display.screen
     px, py, pw, ph = area or (0, 0, round(x1 - x0), round(y1 - y0))
-    X0, Y1 = x0 + px, y1 - py
-    part = display.part(name, (X0 + pw / 2, Y1 - ph / 2, z))
-    faces = {'front': picture(0, 0, pw, ph)} if picture else {}
-    flat = ('left', 'right', 'top', 'bottom', 'back') + (() if picture else ('front',))
-    part.box((X0, Y1 - ph, z - 0.34), (X0 + pw, Y1, z - 0.02), colour, name=f'{name}_pic', rim=False, flat=flat,
-             **faces)
-    part.out = (0, 0, 0.38 + 0.05 * layer)
+    part = display.part(name, (x0 + px + pw / 2, y1 - py - ph / 2, z))
+    part.virtual, part.out = True, (0, 0, 1)
+    display.screen_layers.append(video.Overlay(part, picture, (px, py, pw, ph), layer, colour))
     return part
 
 
@@ -218,15 +214,16 @@ def figure(display, name, rows, pal, px, py, layer=12, depth=0.3):
 
 
 def sprite(display, name, rows, pal, bg, px, py, layer=12):
-    """A figure painted on one box (bg round it, the colour of the screen it moves over), hidden and shown as
-    figure()'s is: cheaper than one box a pixel where the screen behind it is plain."""
+    """A flat figure drawn into the screen's video, its top left at (px, py) pixels from the screen's top left, shown
+    as figure()'s is (c.show(f.show, spans, f.out)) and moved by the returned part's offsets. bg was the colour round
+    it when it was a box of its own; drawn into the picture, it needs none."""
     x0, y0, x1, y1, z = display.screen
     w, h = max(len(r) for r in rows), len(rows)
     holder = display.part(f'{name}_on', (x0 + px, y1 - py, z))
     fig = holder.part(name, (x0 + px + w / 2, y1 - py - h, z))
-    fig.box((x0 + px, y1 - py - h, z - 0.34), (x0 + px + w, y1 - py, z - 0.02), bg, name=f'{name}_pic', rim=False,
-            front=[S(0, 0, rows, pal)], flat=('left', 'right', 'top', 'bottom', 'back'))
-    fig.show, fig.out = holder, (0, 0, 0.38 + 0.05 * layer)
+    holder.virtual = fig.virtual = True
+    fig.show, fig.out = holder, (0, 0, 1)
+    display.screen_layers.append(video.Sprite(holder, fig, rows, pal, px, py, layer))
     return fig
 
 
@@ -274,6 +271,7 @@ def key_rows(parent, name, x0, y, zf, rows, pal, depth=2, pitch=3, h=0.6):
         part.box((xa, y + 0.02, zb - depth), (xb, y + 0.02 + h, zb), pal[body[0]], name=f'{name}{i}_keys', rim=False,
                  top=[S(0, 0, [body] * round(depth), pal)], front=[S(0, 0, [body], dark)],
                  flat=('left', 'right', 'back'))
+        part.kind = 'button'   # a row of keys, pressed into its deck (check.py lets it go a little way)
         out.append(part)
     return out
 
@@ -632,9 +630,11 @@ def vic20(mid):
     ship = sprite(tv, 'ship', ['.#.', '###'], {'#': VIC['cyan']}, VIC['black'], 4, 17, layer=3)
 
     c = m.clip('focused', 5.2)
-    c.tween(cart, 'position', 0.1, 0.16, (0, 0, -3.5))
-    c.pop(cart, 0.26, 1.0, (0, 10, -1), spin=(0, 360, 0))
-    c.tween(cart, 'position', 1.26, 0.12, (0, 0, 3.5), ease='in')
+    # the television stands just behind the cartridge: it's pulled only clear of the port and flipped over the top
+    # (a spin about the upright would swing its back into the television)
+    c.tween(cart, 'position', 0.1, 0.16, (0, 0, -1.2))
+    c.pop(cart, 0.26, 1.0, (0, 10, 0), spin=(360, 0, 0))
+    c.tween(cart, 'position', 1.26, 0.12, (0, 0, 1.2), ease='in')
     c.squash(vic, 1.38, 0.12, 0.4)
     c.show(black, [(1.45, 1.7)], black.out)
     c.show(title, [(1.7, 4.6)], title.out)
@@ -756,7 +756,8 @@ def electron(mid):
     c.show(gem.show, [(2.0, 4.35)], gem.out)
     c.path(gem, 2.05, 2.2, [(5, 0, 0), (9, -1, 0), (14, 0, 0), (18, -1, 0)])
     type_on(c, rows, 2.3, (1, 0, 1, 3, 0, 1), gap=0.33)
-    c.hop(el, 4.4, dur=0.5, height=2.5, squash=0.12)
+    # a gentle landing: squashed any wider, the Electron's back would press into the Plus 1 it's plugged into
+    c.hop(el, 4.4, dur=0.5, height=2.5, squash=0.1)
     return m
 
 
@@ -955,14 +956,14 @@ def pet(mid):
     body.box((-20, 0, -15), (20, 1.5, 15), band, name='pet_plinth')
     body.box((-22, 1.5, -3), (22, 6.5, 18), case, name='pet_deck', top=[R(13, 9, 31, 12, plate)])
     body.box((-22, 1.5, -5), (22, 11, -3), band, name='pet_band',
-             front=[MINI(2, 3, 'COMMODORE', '#B8BABE'), T(24, 2, 'PET 2001', '#C8CACC')])
+             front=[MINI(2, 3, 'COMMODORE', '#B8BABE'), T(31, 2, 'PET', '#C8CACC')])
     body.box((-22, 1.5, -24), (22, 11, -5), case, name='pet_back')
     body.box((-14, 11, -22), (14, 12, -9), '#B9B7AF', name='pet_neck')
     monitor = body.part('monitor', (0, 12, -15))
     rest = text_screen(PET_PAPER, PET_PAPER, PET_INK, ['*** COMMODORE BASIC ***', '7167 BYTES FREE',
                                                        ('READY.', PET_INK, True)], bw=0, bh=0, cursor=PET_INK)
     monitor.box((-17, 12, -12), (17, 33, -6), case, name='hood_front',
-                front=[R(1, 1, 32, 18, '#121214')] + rest(3, 2, 28, 15))
+                front=[R(1, 1, 32, 18, '#121214'), PICTURE(3, 2, 28, 15, rest)])
     monitor.box((-14, 13, -23), (14, 31, -12), case, name='hood_back')
     monitor.screen = (-14, 16, 14, 31, -6)
     # the cassette deck at the left of the deck: its housing, its piano keys and its door
@@ -971,7 +972,8 @@ def pet(mid):
              [V(3 + 2 * k, 11, 3, '#5A5A5E') for k in range(4)])
     play = body.part('play', (-15.9, 8.5, 14.5))
     play.box((-16.6, 8.52, 13.2), (-15.2, 9.3, 15.8), '#303034', name='play_key', rim=False)
-    door = body.part('door', (-15, 8.5, 12.5))
+    # hinged along its top front edge, so tipped open past upright it leans out over the PLAY key without touching it
+    door = body.part('door', (-15, 9.2, 12.5))
     door.box((-20, 8.52, 3), (-10, 9.2, 12.5), '#3A3C42', name='door_window',
              top=[R(1, 1, 8, 7, '#2A2C30'), R(2, 2, 6, 3, '#F2F0EA'), H(2, 2, 6, '#D05030'), R(2, 6, 2, 2, '#101012'),
                   R(6, 6, 2, 2, '#101012')])
@@ -1041,8 +1043,9 @@ def c64(mid):
               'the drive rattles and blinks through SEARCHING and LOADING, and flies a ship over the game\'s sunset')
     case, key, fkey, gap = '#C2B9A2', '#3A3127', '#968F7A', '#2A221C'
     desk = m.part('desk', (0, 0, 0))
-    rest = _c64_screen(['**** COMMODORE 64 BASIC V2 ****', '64K RAM SYSTEM 38911 BASIC BYTES FREE',
-                        ('READY.', C64['ink'], True)])
+    # the boot screen's first line, then READY. and its cursor under it, as a real C64 has them (the line about
+    # 38911 BASIC bytes free would leave the cursor no room)
+    rest = _c64_screen(['**** COMMODORE 64 BASIC V2 ****', ('READY.', C64['ink'], True)])
     mon = monitor(desk, -5, 0, -3, rest, case='#B8AFA4', bezel='#4B3C33', chin=4, d=16,
                   controls=lambda y, w: [MINI(3, y, 'COMMODORE', '#4B3C33'), BTN(w - 9, y, '#8A8274', 2),
                                          LED(w - 4, y + 1, '#E83020')])
@@ -1062,7 +1065,9 @@ def c64(mid):
     drive.box((21, 0, -4), (35, 8, 12), '#D0C8B4', name='drive_case',
               front=[R(1, 2, 12, 4, '#6C6158'), SLOT(2, 4, 10, 1), LED(2, 2, '#46F06A')],
               top=[MINI(2, 12, 'C=', '#6C6158'), H(1, 11, 12, 'base-0.6')])
-    latch = drive.part('latch', (28, 4.5, 12))
+    # the latch turns up about its right end, above the slot, so the disk passes under it; the disk comes all the
+    # way out before it flips, clear of the latch standing in front of the slot
+    latch = drive.part('latch', (29.5, 4.5, 12))
     latch.box((26.5, 4.2, 12), (29.5, 4.8, 12.6), '#3A3530', name='latch_lever', rim=False)
     busy = parts.light(drive, 'busy', (31.5, 5, 0), (32.5, 6, 12), '#FF3A2C')
     disk = floppy525(drive, 'disk', 28, 3.7, 6, standing=False)
@@ -1074,7 +1079,7 @@ def c64(mid):
 
     c = m.clip('focused', 5.8)
     c.tween(latch, 'rotation', 0.05, 0.15, (0, 0, -90))
-    c.slide(disk, 0.15, 1.25, (0, 0, 10), hold=0.5, ease_out='out_back')
+    c.slide(disk, 0.15, 1.25, (0, 0, 12), hold=0.5, ease_out='out_back')
     c.pop(disk, 0.48, 0.55, (0, 7, 1), spin=(360, 0, 0))
     c.tween(latch, 'rotation', 1.45, 0.2, (0, 0, 90), ease='out_back')
     c.squash(drive, 1.42, 0.1, 0.35)
@@ -1084,6 +1089,10 @@ def c64(mid):
     c.shake(drive, 2.55, 0.9, amp=(0.25, 0, 0), cycles=10)
     c.show(loading, [(3.1, 4.0)], loading.out)
     c.show(title, [(4.0, 5.4)], title.out)
+    # notes rise out of the monitor while the game's title plays its tune
+    note = parts.item(mon, 'note', 'note', {'#': '#F0F0F0'}, -5, 15, -6)
+    for t, dx in ((4.1, -6), (4.75, 6)):
+        c.pop_out(note, t, 0.6, (dx, 16, 7.5))
     c.show(ship.show, [(4.05, 5.35)], ship.out)
     c.path(ship, 4.1, 1.2, [(5, 1, 0), (11, -1, 0), (16, 1, 0)])
     c.hop(cbm, 4.05, dur=0.5, height=2.5, squash=0.14)

@@ -319,7 +319,8 @@ def cps3(mid):
     c = m.clip('focused', 5.2)
     coin_in(c, money, 0.2, start=(0, 7, 3))
     press_start(c, start, 1.35, n=2)
-    c.hop(pop, 2.1, dur=0.9, height=3, squash=0.15, spin=(0, 360, 0))
+    # a squash any wider would push the sign into the speakers either side
+    c.hop(pop, 2.1, dur=0.9, height=3, squash=0.12, spin=(0, 360, 0))
     c.path(hero, 3.0, 0.7, [(3, 0, 0)])
     c.press(hit[0], 3.25, depth=0.35)
     c.path(rival, 3.3, 0.6, [(2, 1, 0)])
@@ -597,7 +598,8 @@ def triforce(mid):
         c.hop(kart, t, dur=0.6, height=3, squash=0.0)
     c.curve(wheel, 'rotation', 1.0, 1.3, lambda u: (0, 0, 32 * math.sin(4 * math.pi * u) * math.sin(math.pi * u)))
     c.curve(kart, 'position', 1.0, 1.3, lambda u: (-3 * math.sin(4 * math.pi * u) * math.sin(math.pi * u), 0, 0))
-    c.wiggle(sign, 3.1, 0.9, amp=(0, 0, 6), cycles=2.5)
+    # the sign overhangs the top it rocks on: a wider rock would dip its bottom edge into the top
+    c.wiggle(sign, 3.1, 0.9, amp=(0, 0, 3.5), cycles=2.5)
     c.show(sign.off, [(3.2, 3.27), (3.35, 3.4)], sign.off.out)
     c.press(item, 3.7, depth=0.45)
     c.hop(seat, 4.3, dur=0.5, height=1, squash=0.12)
