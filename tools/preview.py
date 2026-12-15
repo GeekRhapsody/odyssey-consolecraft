@@ -5,14 +5,18 @@
     python tools/preview.py grid [--page=N]       the systems grid, a page at a time (artifacts/preview/<name>-grid-N.png)
     python tools/preview.py card <id> ...         a card on its details screen, a frame every --every seconds of its
                                                   clip, in one strip (artifacts/preview/<id>.png)
+    python tools/preview.py clip <id> ...         a recording of one loop of a card's clip on its details screen
+                                                  (artifacts/preview/<id>.mp4 and .gif; needs ffmpeg)
 
 --name=<name> picks the user folder: the launcher's artifacts/consolecraft-<name> (default 'all'), with this theme
 linked into its themes folder. --launcher=<folder> names the checkout (default: ../OdysseyLauncher).
 """
 import argparse
+import json
 import os
 import shutil
 import sqlite3
+import struct
 import subprocess
 import time
 import tomllib
@@ -33,6 +37,13 @@ def godot_exe():
     if not exe:
         raise SystemExit("Godot not found: put the launcher's godot.cmd on PATH, or set GODOT")
     return exe
+
+
+def clip_length(glb):
+    """The length of a card's focused clip, in seconds, from its .glb."""
+    data = Path(glb).read_bytes()
+    doc = json.loads(data[20:20 + struct.unpack_from('<I', data, 12)[0]])
+    return max(doc['accessors'][s['input']]['max'][0] for a in doc.get('animations', []) for s in a['samplers'])
 
 
 class Preview:
@@ -81,9 +92,9 @@ class Preview:
         db.close()
         print(f'{self.user}: {len(ids or systems)} systems')
 
-    def godot(self, args, timeout=300):
-        cmd = [godot_exe(), '--path', str(self.launcher / 'godot'), '--resolution', '1280x800', '--fixed-fps', '60',
-               '--', f'--user-dir={self.user}', '--theme=consolecraft'] + args
+    def godot(self, args, timeout=300, resolution='1280x800', engine=()):
+        cmd = [godot_exe(), '--path', str(self.launcher / 'godot'), '--resolution', resolution, '--fixed-fps', '60',
+               *engine, '--', f'--user-dir={self.user}', '--theme=consolecraft'] + args
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
             out, err = proc.communicate(timeout=timeout)
@@ -135,9 +146,50 @@ class Preview:
         print(out)
 
 
+    def clip(self, sid, shown_as=None, start=100, fps=30):
+        """One loop of the card's focused clip on its details screen, recorded with Godot's movie mode (every frame
+        drawn, at a fixed 60 a second, so the same on every run), cropped to the card and encoded with ffmpeg. The
+        movie is MJPEG: PNG frames take Godot longer to write than its debug watchdog allows a frame."""
+        ffmpeg = shutil.which('ffmpeg')
+        if not ffmpeg:
+            raise SystemExit('ffmpeg not found: put it on PATH')
+        work = OUT / '_movie'
+        work.mkdir(parents=True, exist_ok=True)
+        movie = work / f'{sid}.avi'
+        movie.unlink(missing_ok=True)
+        end = start + round(clip_length(ROOT / 'models' / 'systems' / f'{sid}.glb') * 60)
+        system = shown_as or sid
+        own = self.user / 'models' / 'systems' / f'{system}.glb'
+        if shown_as:
+            own.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / 'models' / 'systems' / f'{sid}.glb', own)
+        try:
+            r = self.godot([f'--start-system={system}', '--nav-script=back,y', '--no-overlay',
+                            f'--capture={work / f"{sid}-end.png"}', f'--capture-frame={end + 2}'],
+                           timeout=900, engine=('--write-movie', str(movie)))
+        finally:
+            if shown_as:
+                own.unlink(missing_ok=True)
+        if not movie.exists():
+            raise SystemExit('no movie: ' + r.stdout[-2000:] + r.stderr[-1000:])
+        # one loop, from a frame after the details screen has opened; Godot's movie writer records at the project's
+        # window size, 1280 x 800, where the details screen's model view is (58, 144) to (558, 696)
+        trim = f'trim=start_frame={start}:end_frame={end},setpts=PTS-STARTPTS,crop=500:552:58:144'
+        mp4, gif = OUT / f'{sid}.mp4', OUT / f'{sid}.gif'
+        subprocess.run([ffmpeg, '-y', '-v', 'error', '-i', str(movie), '-an', '-vf', f'{trim},fps={fps}',
+                        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'slow',
+                        '-movflags', '+faststart', str(mp4)], check=True)
+        subprocess.run([ffmpeg, '-y', '-v', 'error', '-i', str(mp4), '-vf',
+                        'fps=20,scale=320:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160[p];[b][p]paletteuse',
+                        str(gif)], check=True)
+        movie.unlink(missing_ok=True)
+        (work / f'{sid}-end.png').unlink(missing_ok=True)
+        print(mp4)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', choices=('setup', 'grid', 'card'))
+    ap.add_argument('what', choices=('setup', 'grid', 'card', 'clip'))
     ap.add_argument('ids', nargs='*')
     ap.add_argument('--launcher', default=str(ROOT.parent / 'OdysseyLauncher'))
     ap.add_argument('--name', default='all')
@@ -155,6 +207,9 @@ def main():
         p.setup(args.ids)
     elif args.what == 'grid':
         p.grid(args.page, args.columns, args.rows, args.frame)
+    elif args.what == 'clip':
+        for sid in args.ids:
+            p.clip(sid, args.shown_as)
     else:
         for sid in args.ids:
             p.card(sid, args.seconds, args.every, args.start, args.shown_as)
