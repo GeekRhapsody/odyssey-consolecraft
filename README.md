@@ -10,7 +10,7 @@ By hand: put this folder in the launcher's `themes` folder as `consolecraft` (`%
 
 ## What's in it
 
-- `theme.toml`: the look (a dusk-blue background, lights from the top left as the pixel art is shaded, night-blue menus with a lamp-yellow focus) and every system's card.
+- `theme.toml`: the look (a dark grey background, lights from the top left as the pixel art is shaded, dark grey menus with a lamp-yellow focus) and every system's card.
 - `models/systems/<id>.glb`: 180 cards, one for every one of the launcher's 174 built-in systems (MSX and MSX1 share one), for Favourites, Recently played and All games, and for the regional variants a user can define (Super Famicom, Saturn (JP), Mega-CD (JP), Dreamcast (NA/JP)). Each is light: 84 to about 1,200 triangles (300 on most), one texture of 512² (a few of 1024²), 20 to 110 KB, and a `focused` clip of 3 to 6 seconds. With no idle clip, cards the user isn't looking at keep the launcher's own gentle bob, and the grid draws each in one call.
 - `blockbench/<id>.bbmodel`: each card's Blockbench project. Open one in Blockbench 5 to turn the card round, look at its texture or play its animation (Animate tab, `focused`).
 - `tools/`: the Python that builds the cards (below).

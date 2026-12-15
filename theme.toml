@@ -7,14 +7,14 @@ name = "ConsoleCraft"
 author = "Claudio Filipe"
 look_transition_ms = 300
 
-[look.background]                  # a dusk sky over the blocks: blue and violet at the top, near black below
-top_left     = "#2A3F7A"
-top_right    = "#3A2E6E"
-bottom_left  = "#0D1430"
-bottom_right = "#140D26"
+[look.background]                  # charcoal: dark grey, lighter at the top, so black consoles still stand out
+top_left     = "#3C3C40"
+top_right    = "#36363A"
+bottom_left  = "#151517"
+bottom_right = "#1B1B1E"
 
-[look.ambient]                     # light enough that the black consoles keep their shape
-colour = "#5C6280"
+[look.ambient]                     # neutral, light enough that the black consoles keep their shape
+colour = "#606064"
 energy = 1.0
 
 [[look.lights]]                    # the key light, from the top left and in front, as the pixel art's shading has it
@@ -22,18 +22,18 @@ direction = [0.45, -0.65, -0.6]
 colour = "#FFF2DC"
 energy = 1.05
 
-[[look.lights]]                    # a cool fill from the right
+[[look.lights]]                    # a cool, nearly neutral fill from the right
 direction = [-0.75, -0.15, -0.6]
-colour = "#9DB2FF"
-energy = 0.6
+colour = "#CDD2DC"
+energy = 0.55
 
 [[look.lights]]                    # a warm glow from below
 direction = [0.0, 0.9, -0.4]
 colour = "#FF9A6A"
 energy = 0.2
 
-[ui.menu]                          # night-blue menus, warm white text, a lamp-yellow focus
-background = "#141830"
+[ui.menu]                          # dark grey menus, warm white text, a lamp-yellow focus
+background = "#1D1D20"
 text = "#F2EEE6"
 accent = "#FFC94A"
 
